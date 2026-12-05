@@ -1,18 +1,24 @@
-"""Time-series kinds: one series of evenly spaced values in time order. Given dates as x, a kind sorts the values by
-them first (text dates are parsed), so the date flag is not needed."""
+"""Time-series kinds: one series of values over time. Given dates as x, a kind reads them itself (text dates are
+parsed), so the date flag is not needed."""
 from statistics import NormalDist
 from typing import Any
 
 import matplotlib as mpl
 import narwhals.stable.v2 as nw
 import numpy as np
+import pandas as pd
 from matplotlib.axes import Axes
 from matplotlib.ticker import MaxNLocator
 from numpy.typing import ArrayLike
 
 from .. import _stats
-from .._frame import column, name
+from .._frame import column, name, wrap
 from .._spec import kind
+from .._util import endlabels
+from .basic import _mk
+
+MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+WEEKDAYS = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
 
 
 def _one_series(y: ArrayLike | None, z: ArrayLike | None, flags: set[str]) -> None:
@@ -35,12 +41,32 @@ def _numbers(v: ArrayLike, what: str, kind: str) -> np.ndarray:
     return out
 
 
+def _parsed(x: ArrayLike, kind: str) -> nw.Series:
+    """x as a Series, text parsed as dates, and Python dates (pandas holds them as objects, as .dt.date gives)
+    read as dates."""
+    s = column(x)
+    pandas_objects = s.dtype == nw.Object and s.implementation.is_pandas_like()
+    if s.dtype != nw.String and not pandas_objects:
+        return s
+    try:
+        return wrap(pd.to_datetime(s.to_native())) if pandas_objects else s.str.to_datetime()
+    except Exception as exc:
+        raise ValueError(f"{kind} reads x as dates, and some of it is not a date: "
+                         "parse x into dates first") from exc
+
+
+def _dates(x: ArrayLike, kind: str) -> nw.Series:
+    """x as a Series of dates: dates as they are, text and Python dates parsed."""
+    s = _parsed(x, kind)
+    if s.dtype not in (nw.Date, nw.Datetime):
+        raise ValueError(f"{kind} needs dates as x, and x holds {s.dtype}")
+    return s
+
+
 def _times(x: ArrayLike, kind: str) -> np.ndarray:
     """x as values that sort in time order: dates and numbers as they are, text parsed as dates. Checked to have
     no gaps and no time twice, since each time has one value."""
-    s = column(x)
-    if s.dtype == nw.String:
-        s = s.str.to_datetime()
+    s = _parsed(x, kind)
     if s.null_count():
         raise ValueError(f"{kind} needs a time for every value, and x has {s.null_count()} missing")
     t = s.to_numpy()
@@ -107,3 +133,43 @@ def acf(ax: Axes, x: ArrayLike, y: ArrayLike | None, z: None, flags: set[str], l
     ax.set_xlabel("lag")
     what = "partial autocorrelation" if "partial" in flags else "autocorrelation"
     ax.set_ylabel(what if series is None else f"{what} of {series}")
+
+
+@kind("season", flags=("week", "sum", "mk", "endlab"), check=_one_series)
+def season(ax: Axes, x: ArrayLike, y: ArrayLike, z: None, flags: set[str], **kw: Any) -> None:
+    """One line per year across the months, Jan to Dec, at the mean of that year's values in each month: the
+    years side by side at the same time of year. kx.plot(dates, values, 'season'). Missing values are left out,
+    and a month with none leaves a gap, so a year that starts mid-way draws only its months.
+    week = across the weekdays, Mon to Sun, sum = the total instead of the mean (for counts, such as sales),
+    mk = a marker on every point, endlab = each year's name at its line's end instead of a legend. kw: ax.plot."""
+    t = _dates(x, "season")
+    values = column(y)
+    if not values.dtype.is_numeric():
+        raise ValueError(f"season needs numbers as y, and y holds {values.dtype}")
+    v = values.cast(nw.Float64).to_numpy()
+    if len(t) != len(v):
+        raise ValueError(f"x has {len(t)} dates but y has {len(v)} values")
+    names = WEEKDAYS if "week" in flags else MONTHS
+    keep = ~t.is_null().to_numpy() & np.isfinite(v)
+    years = t.dt.year().to_numpy()[keep].astype(int)
+    slots = (t.dt.weekday() if "week" in flags else t.dt.month()).to_numpy()[keep].astype(int) - 1
+    v = v[keep]
+    if not len(v):
+        raise ValueError("season found no date with a value to draw")
+    steps = np.arange(1, len(names) + 1)
+    for year in np.unique(years):
+        here = years == year
+        total = np.bincount(slots[here], weights=v[here], minlength=len(names))
+        count = np.bincount(slots[here], minlength=len(names))
+        with np.errstate(invalid="ignore", divide="ignore"):
+            out = np.where(count > 0, total if "sum" in flags else total / count, np.nan)
+        ax.plot(steps, out, **{"label": str(year), **_mk(flags), **kw})
+    ax.set_xticks(steps, names)
+    ax.set_xlabel("weekday" if "week" in flags else "month")
+    what = "total" if "sum" in flags else "mean"
+    series = name(y)
+    ax.set_ylabel(what if series is None else f"{what} {series}")
+    if "endlab" in flags:
+        endlabels(ax)
+    else:
+        ax.legend(title="year")

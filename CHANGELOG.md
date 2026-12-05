@@ -10,6 +10,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 - **Plot kind** `acf`: the autocorrelation of a series at lags 1 to `lags=`, in Bartlett's 95% band;
   `kx.plot(dates, values, 'acf')` sorts by date first. `partial` for the partial autocorrelation.
+- **Plot kind** `season`: one line per year across the months, at each month's mean; `week` for the weekdays,
+  `sum` for totals; `mk`, `endlab`.
 
 ### Removed
 

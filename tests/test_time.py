@@ -1,4 +1,4 @@
-"""Time-series kinds: acf."""
+"""Time-series kinds: acf and season."""
 import numpy as np
 import pandas as pd
 import pytest
@@ -94,6 +94,7 @@ SHUFFLED = DAILY.sample(frac=1, random_state=0)
     pd.to_datetime(SHUFFLED["date"]),
     SHUFFLED["date"].tolist(),
     pd.to_datetime(SHUFFLED["date"]).to_numpy(),
+    pd.to_datetime(SHUFFLED["date"]).dt.date,     # Python dates, held as objects
 ])
 def test_acf_sorts_the_values_by_date_first(dates: object) -> None:
     want = _dots(kx.plot(DAILY["temp"], "acf"))[1]
@@ -119,6 +120,7 @@ def test_acf_sorts_by_numbers_too() -> None:
     ((["2025-01-01", "2025-01-01", "2025-01-02", "2025-01-03"], np.arange(4.0)), {}, "repeats 1"),
     ((["2025-01-01", None, "2025-01-02", "2025-01-03"], np.arange(4.0)), {}, "needs a time for every value"),
     ((np.arange(5), np.arange(4.0)), {}, "x has 5 times but y has 4"),
+    ((["a", "b", "c", "d"], np.arange(4.0)), {}, "some of it is not a date"),
 ])
 def test_acf_errors(args: tuple, kw: dict, match: str) -> None:
     with pytest.raises(ValueError, match=match):
@@ -130,6 +132,103 @@ def test_acf_takes_no_date_flag() -> None:
         kx.plot(DAILY, "date", "temp", spec="acf-date")
 
 
+# ---------- season ----------
+
+DATES = pd.to_datetime(DAILY["date"])
+
+
+def _years(ax: object) -> dict[str, np.ndarray]:
+    """Each year's line: its label and its values."""
+    return {ln.get_label(): np.asarray(ln.get_ydata(), dtype=float) for ln in ax.lines}
+
+
+def test_season_draws_each_year_at_its_monthly_mean() -> None:
+    ax = kx.plot(DAILY, "date", "temp", "season")
+    want = DAILY.groupby([DATES.dt.year, DATES.dt.month])["temp"].mean().unstack()
+    assert list(_years(ax)) == ["2025", "2026"]
+    for year, got in _years(ax).items():
+        assert got == pytest.approx(want.loc[int(year)].to_numpy())
+    assert [t.get_text() for t in ax.get_xticklabels()] == ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug",
+                                                            "Sep", "Oct", "Nov", "Dec"]
+    assert ax.lines[0].get_xdata().tolist() == list(range(1, 13))
+    assert (ax.get_xlabel(), ax.get_ylabel()) == ("month", "mean temp")
+    leg = ax.get_legend()
+    assert leg.get_title().get_text() == "year"
+    assert [t.get_text() for t in leg.texts] == ["2025", "2026"]
+    assert ax.lines[0].get_color() != ax.lines[1].get_color()
+
+
+def test_season_week_sum_totals_each_weekday() -> None:
+    ax = kx.plot(DAILY, "date", "sales", "season-week-sum")
+    want = DAILY.groupby([DATES.dt.year, DATES.dt.dayofweek])["sales"].sum().unstack()
+    for year, got in _years(ax).items():
+        assert got == pytest.approx(want.loc[int(year)].to_numpy())
+    assert [t.get_text() for t in ax.get_xticklabels()] == ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+    assert (ax.get_xlabel(), ax.get_ylabel()) == ("weekday", "total sales")
+
+
+def test_season_draws_only_the_months_a_year_has() -> None:
+    late = DAILY[DATES >= "2025-04-15"]
+    got = _years(kx.plot(late, "date", "temp", "season"))["2025"]
+    assert np.isnan(got[:3]).all()
+    assert got[3] == pytest.approx(late.temp[DATES < "2025-05-01"].mean())    # April from the 15th on
+    assert np.isfinite(got[3:]).all()
+
+
+def test_season_leaves_out_missing_values() -> None:
+    temp = DAILY["temp"].mask(DATES.dt.day == 1)
+    ax = kx.plot(DAILY["date"], temp, "season-sum")
+    want = temp.groupby([DATES.dt.year, DATES.dt.month]).sum().unstack()
+    assert _years(ax)["2026"] == pytest.approx(want.loc[2026].to_numpy())
+
+
+def test_season_endlab_names_each_year_at_its_end() -> None:
+    ax = kx.plot(DAILY, "date", "temp", "season-endlab")
+    assert ax.get_legend() is None
+    assert [(t.get_text(), t.xy[0]) for t in ax.texts] == [("2025", 12), ("2026", 12)]
+
+
+def test_season_mk_and_keywords_style_every_year() -> None:
+    ax = kx.plot(DAILY, "date", "temp", "season-mk", linewidth=3)
+    assert [(ln.get_marker(), ln.get_linewidth()) for ln in ax.lines] == [("o", 3), ("o", 3)]
+
+
+@pytest.mark.parametrize("dates", [
+    DAILY["date"],                              # text, parsed
+    DATES,
+    DATES.dt.date,                              # Python dates, held as objects
+    DATES.dt.date.tolist(),
+    DATES.to_numpy(),
+    DATES.dt.tz_localize("Europe/Zagreb"),       # the dates in their own time zone
+])
+def test_season_reads_dates_however_given(dates: object) -> None:
+    want = _years(kx.plot(DAILY, "date", "temp", "season"))
+    got = _years(kx.plot(dates, DAILY["temp"].to_numpy(), "season"))
+    assert got.keys() == want.keys()
+    for year in want:
+        assert got[year] == pytest.approx(want[year])
+
+
+@pytest.mark.parametrize(("args", "spec", "match"), [
+    ((np.arange(10), np.arange(10.0)), "season", "needs dates as x, and x holds Int64"),
+    ((["2025-01-01", "soon"], [1.0, 2.0]), "season", "some of it is not a date"),
+    ((DAILY["date"], DAILY["date"]), "season", "needs numbers as y"),
+    ((DAILY["date"], DAILY["temp"], DAILY["sales"]), "season", "one series"),
+    ((DAILY["date"], DAILY["temp"][:10]), "season", "x has 730 dates but y has 10"),
+    ((["2025-01-01", None], [np.nan, 1.0]), "season", "no date with a value"),
+    ((DAILY["date"],), "season", "needs both x and y"),
+    ((DAILY["date"], DAILY["temp"]), "season-endlab-leg", "do not go together"),
+])
+def test_season_errors(args: tuple, spec: str, match: str) -> None:
+    with pytest.raises(ValueError, match=match):
+        kx.plot(*args, spec)
+
+
+def test_season_takes_no_date_flag() -> None:
+    with pytest.raises(ValueError, match="flag 'date' only works with kind"):
+        kx.plot(DAILY, "date", "temp", spec="season-date")
+
+
 # ---------- pandas and polars draw the same ----------
 
 @pytest.mark.parametrize("spec", ["acf", "acf-partial"])
@@ -137,6 +236,19 @@ def test_acf_draws_the_same_from_polars(spec: str) -> None:
     pytest.importorskip("polars")
     assert _drawn(kx.plot(_to_polars(SHUFFLED), "date", "sales", spec)) == _drawn(
         kx.plot(_same(SHUFFLED), "date", "sales", spec))
+
+
+@pytest.mark.parametrize("spec", ["season", "season-week-sum-mk", "season-endlab"])
+def test_season_draws_the_same_from_polars(spec: str) -> None:
+    pytest.importorskip("polars")
+    assert _drawn(kx.plot(_to_polars(SHUFFLED), "date", "temp", spec)) == _drawn(
+        kx.plot(_same(SHUFFLED), "date", "temp", spec))
+
+
+def test_season_reads_polars_dates() -> None:
+    pl = pytest.importorskip("polars")
+    frame = _to_polars(DAILY).with_columns(pl.col("date").str.to_date())
+    assert _drawn(kx.plot(frame, "date", "temp", "season")) == _drawn(kx.plot(DAILY, "date", "temp", "season"))
 
 
 def test_acf_finds_polars_nulls() -> None:
