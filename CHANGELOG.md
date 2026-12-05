@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 
+### Removed
+
+- Python 3.10 support: it reached end of life in October 2026. kx needs Python 3.11 or newer, and numpy 1.23.2 or
+  newer, the first numpy with Python 3.11 wheels.
+
 ## [0.8.0] - 2026-11-26
 
 ### Added
