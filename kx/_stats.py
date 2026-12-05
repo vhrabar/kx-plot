@@ -281,3 +281,14 @@ def bartlett(r: ArrayLike, n: int) -> np.ndarray:
     plot_acf draws it."""
     r = np.asarray(r, dtype=float)
     return NormalDist().inv_cdf(0.975) * np.sqrt((1 + 2 * np.r_[0, np.cumsum(r[1:-1] ** 2)]) / n)
+
+
+def wilson(k: ArrayLike, n: ArrayLike, z: float = NormalDist().inv_cdf(0.975)) -> tuple[np.ndarray, np.ndarray]:
+    """The Wilson score 95% interval of k successes in n trials, element-wise: unlike p +/- z·sqrt(p(1-p)/n) it stays
+    inside 0..1 and is not zero-width at 0 or n successes. n = 0 gives NaN."""
+    k, n = np.asarray(k, dtype=float), np.asarray(n, dtype=float)
+    with np.errstate(invalid="ignore", divide="ignore"):
+        p = k / n
+        middle = (p + z * z / (2 * n)) / (1 + z * z / n)
+        half = z * np.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / (1 + z * z / n)
+    return middle - half, middle + half

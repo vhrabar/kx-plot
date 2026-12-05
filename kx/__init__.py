@@ -4,7 +4,7 @@ kx: tiny matplotlib helper.
 Token grammar for kx.plot(spec):   kind-theme-flag-flag-...
   kind  : line | step | area | band | scatter | bar | barh | lollipop | hist | kde | ridge | ecdf | box | violin
           | strip | errbar | qq | heat | crosstab | count | missing | nullmap | hexbin | pie | donut | radar | parallel
-          | pair | cluster | mosaic | treemap | sunburst
+          | pair | cluster | mosaic | treemap | sunburst | target
           | cm | roc | pr | calib | proba | thresh | gain | lift | pva | resid | imp | loss
           | lcurve | vcurve | elbow | embed
           | imgrid | meanimg | colorhist | imhist | segmask | saliency | miscls
@@ -18,8 +18,8 @@ Token grammar for kx.plot(spec):   kind-theme-flag-flag-...
           nocb sym logc (scatter, heat, hexbin, cluster), corr ann (heat, cluster),
           norm ann nocb logc (crosstab), ann all (missing), sort (nullmap), diag (scatter, hexbin),
           fit (scatter), norm ann nocb (cm), norm (proba), best (thresh, loss, elbow),
-          nocb sym logc (resid), ann sort (pie, donut), ann (mosaic, treemap, sunburst), raw (radar), mean (parallel),
-          std (meanimg), hsv map (colorhist), hsv (imhist), ann nocb sym logc (embed), partial (acf),
+          nocb sym logc (resid), ann sort (pie, donut, target), ann (mosaic, treemap, sunburst), raw (radar),
+          mean (parallel), std (meanimg), hsv map (colorhist), hsv (imhist), ann nocb sym logc (embed), partial (acf),
           week sum mk endlab (season), sum nocb sym logc (calendar).
           kx.grammar(kind) lists them.
 by=    : group labels for x, one series per group (kde, ridge, ecdf, box, violin, strip, errbar, qq, count);

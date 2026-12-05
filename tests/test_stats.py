@@ -182,3 +182,11 @@ def test_acf_edges() -> None:
     assert kx._stats.bartlett([1.0, 0.5], 100) == pytest.approx([1.959964 / 10])
     with pytest.raises(ValueError, match="constant series"):
         kx._stats.acf([2.0, 2.0, 2.0, 2.0], 1)
+
+
+def test_wilson_matches_newcombe() -> None:
+    # Newcombe (1998), Statistics in Medicine 17, Table I: the score interval of 81/263, 15/148, 0/20 and 1/29
+    lo, hi = kx._stats.wilson([81, 15, 0, 1], [263, 148, 20, 29])
+    assert np.round(lo, 4).tolist() == [0.2553, 0.0624, 0.0, 0.0061]
+    assert np.round(hi, 4).tolist() == [0.3662, 0.1605, 0.1611, 0.1718]
+    assert np.isnan(kx._stats.wilson(0, 0)).all()

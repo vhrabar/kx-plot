@@ -14,6 +14,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
   `sum` for totals; `mk`, `endlab`.
 - **Plot kind** `calendar`: a heat map of days, a panel per year with a column per week, missing days grey;
   `sum`, `nocb`, `sym`, `logc`.
+- **Plot kind** `target`: the target rate per bin of a feature, with the rows per bin; `ann`, `sort`.
 
 ### Removed
 
