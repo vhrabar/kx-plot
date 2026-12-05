@@ -8,6 +8,7 @@ Token grammar for kx.plot(spec):   kind-theme-flag-flag-...
           | cm | roc | pr | calib | proba | thresh | gain | lift | pva | resid | imp | loss
           | lcurve | vcurve | elbow | embed
           | imgrid | meanimg | colorhist | imhist | segmask | saliency | miscls
+          | acf
   theme : any file name in styles/
   flags : grid | leg | legout | tight | rot | wrap | logx | logy | logxy | symlogy | zero | eq | pct | si | facet
           and per kind: stack norm cum (bars, area, hist), date mk endlab (lines), sort ann (bars, count, lollipop),
@@ -18,7 +19,7 @@ Token grammar for kx.plot(spec):   kind-theme-flag-flag-...
           norm ann nocb logc (crosstab), ann all (missing), sort (nullmap), diag (scatter, hexbin),
           fit (scatter), norm ann nocb (cm), norm (proba), best (thresh, loss, elbow),
           nocb sym logc (resid), ann sort (pie, donut), ann (mosaic, treemap, sunburst), raw (radar), mean (parallel),
-          std (meanimg), hsv map (colorhist), hsv (imhist), ann nocb sym logc (embed).
+          std (meanimg), hsv map (colorhist), hsv (imhist), ann nocb sym logc (embed), partial (acf).
           kx.grammar(kind) lists them.
 by=    : group labels for x, one series per group (kde, ridge, ecdf, box, violin, strip, errbar, qq, count);
          for radar, parallel and pair a column of the table: kx.plot(df, 'radar', by='class')
@@ -28,6 +29,7 @@ facet= : with the flag facet, one panel per value of a column, on shared axes an
          kx.plot(df, 'pclass', 'port', 'crosstab-facet', facet='sex')
 data   : a dataframe of any library narwhals reads (pandas, polars, pyarrow, ...) and column names, or arrays;
          kx.typing names the types: DataFrame, Series, Column.
+time   : acf takes values in time order, or dates and values: kx.plot(df, 'date', 'temp', 'acf')
 table  : heat, cluster, missing, nullmap, loss, radar, parallel, pair take a whole DataFrame or 2-D array:
          kx.plot(df, 'heat-corr'); a dict or a Keras History works too: kx.plot(model.fit(...), 'loss')
 

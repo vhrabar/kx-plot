@@ -141,3 +141,44 @@ def test_bootstrap_chunks_give_the_same_interval(monkeypatch: pytest.MonkeyPatch
     whole = kx._stats.bootstrap(v, n_boot=300)
     monkeypatch.setattr(kx._stats, "BOOT_CELLS", 1000)      # 10 resamples per chunk
     assert kx._stats.bootstrap(v, n_boot=300) == pytest.approx(whole)
+
+
+# ---------- autocorrelation ----------
+# computed once with statsmodels 0.15.0
+# (acf(fft=False, alpha=0.05), pacf(method="ywm")) on this AR(1) series,
+# v_t = 0.7 v_t-1 + noise (numpy default_rng(7)), rounded to 3 decimals
+AR1 = [0.001, 0.3, -0.064, -0.936, -1.11, -1.768, -1.178, 0.516, -0.131, -0.712, -0.009, 0.351, 0.351, -0.685,
+       -0.509, 0.339, -1.107, -1.232, -2.764, -3.224, -4.099, -3.104, -3.44, -2.137, -1.339, -1.124, -3.304, -2.851,
+       -2.044, -1.318, -2.453, -2.195, -2.515, -2.569, -0.737, -1.324, -0.959, 0.213, -0.435, -0.416, -0.181, -0.063,
+       -1.269, -0.812, 0.79, -0.994, 0.164, 0.234, -0.478, 1.666, 1.928, 0.151, 0.18, 0.703, 0.303, 0.895, 0.56,
+       1.059, 2.18, 0.85]
+AR1_ACF = [1.0, 0.762847616733, 0.605345184014, 0.563908239774, 0.46782712568, 0.40749948244, 0.388914191129,
+           0.302447605664, 0.278123086516, 0.274878702246, 0.19940847875]
+AR1_PACF = [1.0, 0.762847616733, 0.055993161076, 0.204593052061, -0.081597120949, 0.068710130495, 0.053286764525,
+            -0.109108666029, 0.097774381967, 0.009716267821, -0.089888626898]
+AR1_BAND = [0.253030262376, 0.372210265797, 0.430654128577, 0.475585409747, 0.504188941523, 0.524852083561,
+            0.542989510456, 0.553670298612, 0.562543931414, 0.571078638623]
+
+
+def test_acf_pacf_and_band_match_statsmodels() -> None:
+    assert kx._stats.acf(AR1, 10) == pytest.approx(AR1_ACF, abs=1e-11)
+    assert kx._stats.pacf(AR1, 10) == pytest.approx(AR1_PACF, abs=1e-11)
+    assert kx._stats.bartlett(AR1_ACF, len(AR1)) == pytest.approx(AR1_BAND, abs=1e-11)
+
+
+def test_acf_of_white_noise_stays_inside_the_band() -> None:
+    rng = np.random.default_rng(0)
+    inside = []
+    for _ in range(300):
+        v = rng.normal(size=200)
+        r = kx._stats.acf(v, 20)
+        inside.append(np.abs(r[1:]) < kx._stats.bartlett(r, 200))
+        inside.append(np.abs(kx._stats.pacf(v, 20)[1:]) < 1.959964 / np.sqrt(200))
+    assert 0.93 < np.mean(inside) < 0.97
+
+
+def test_acf_edges() -> None:
+    assert kx._stats.acf([1.0, 2.0, 3.0], 0) == pytest.approx([1.0])
+    assert kx._stats.bartlett([1.0, 0.5], 100) == pytest.approx([1.959964 / 10])
+    with pytest.raises(ValueError, match="constant series"):
+        kx._stats.acf([2.0, 2.0, 2.0, 2.0], 1)

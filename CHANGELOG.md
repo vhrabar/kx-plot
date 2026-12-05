@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 
+### Added
+
+- **Plot kind** `acf`: the autocorrelation of a series at lags 1 to `lags=`, in Bartlett's 95% band;
+  `kx.plot(dates, values, 'acf')` sorts by date first. `partial` for the partial autocorrelation.
+
 ### Removed
 
 - Python 3.10 support: it reached end of life in October 2026. kx needs Python 3.11 or newer, and numpy 1.23.2 or
