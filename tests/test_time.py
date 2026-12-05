@@ -1,4 +1,4 @@
-"""Time-series kinds: acf and season."""
+"""Time-series kinds: acf, season and calendar."""
 import numpy as np
 import pandas as pd
 import pytest
@@ -94,7 +94,8 @@ SHUFFLED = DAILY.sample(frac=1, random_state=0)
     pd.to_datetime(SHUFFLED["date"]),
     SHUFFLED["date"].tolist(),
     pd.to_datetime(SHUFFLED["date"]).to_numpy(),
-    pd.to_datetime(SHUFFLED["date"]).dt.date,     # Python dates, held as objects
+    # Python dates, held as objects
+    pd.to_datetime(SHUFFLED["date"]).dt.date,
 ])
 def test_acf_sorts_the_values_by_date_first(dates: object) -> None:
     want = _dots(kx.plot(DAILY["temp"], "acf"))[1]
@@ -171,7 +172,8 @@ def test_season_draws_only_the_months_a_year_has() -> None:
     late = DAILY[DATES >= "2025-04-15"]
     got = _years(kx.plot(late, "date", "temp", "season"))["2025"]
     assert np.isnan(got[:3]).all()
-    assert got[3] == pytest.approx(late.temp[DATES < "2025-05-01"].mean())    # April from the 15th on
+    # April from the 15th on
+    assert got[3] == pytest.approx(late.temp[DATES < "2025-05-01"].mean())
     assert np.isfinite(got[3:]).all()
 
 
@@ -194,12 +196,15 @@ def test_season_mk_and_keywords_style_every_year() -> None:
 
 
 @pytest.mark.parametrize("dates", [
-    DAILY["date"],                              # text, parsed
+    # text, parsed
+    DAILY["date"],
     DATES,
-    DATES.dt.date,                              # Python dates, held as objects
+    # Python dates, held as objects
+    DATES.dt.date,
     DATES.dt.date.tolist(),
     DATES.to_numpy(),
-    DATES.dt.tz_localize("Europe/Zagreb"),       # the dates in their own time zone
+    # the dates in their own time zone
+    DATES.dt.tz_localize("Europe/Zagreb"),
 ])
 def test_season_reads_dates_however_given(dates: object) -> None:
     want = _years(kx.plot(DAILY, "date", "temp", "season"))
@@ -229,6 +234,59 @@ def test_season_takes_no_date_flag() -> None:
         kx.plot(DAILY, "date", "temp", spec="season-date")
 
 
+# ---------- calendar ----------
+
+def _cells(ax: object) -> np.ndarray:
+    """The day values a calendar panel drew: its coloured image, 7 rows by a column per week."""
+    return np.ma.filled(ax.images[-1].get_array().astype(float), np.nan)
+
+
+def test_calendar_puts_each_day_under_its_weekday_and_week() -> None:
+    cells = _cells(kx.plot(DAILY, "date", "temp", "calendar")[0])
+    assert cells.shape == (7, 53)
+    # 2025-01-01 is a Wednesday in week 0; the Monday and Tuesday before it are not in the year
+    assert cells[2, 0] == DAILY.temp[0]
+    assert np.isnan(cells[:2, 0]).all()
+    # 2025-01-06 is the Monday after
+    assert cells[0, 1] == DAILY.temp[5]
+    assert np.count_nonzero(np.isfinite(cells)) == 365
+
+
+def test_calendar_shows_a_missing_day_as_a_grey_cell() -> None:
+    # 2025-01-08 is a Wednesday in week 1
+    ax = kx.plot(DAILY[DAILY.date != "2025-01-08"], "date", "temp", "calendar")[0]
+    assert np.isnan(_cells(ax)[2, 1])
+    # the grey image under the values covers every day of the year, the missing one too
+    year = np.isfinite(np.ma.filled(ax.images[0].get_array().astype(float), np.nan))
+    assert year[2, 1]
+    assert year.sum() == 365
+
+
+def test_calendar_draws_a_panel_per_year_on_one_colour_scale() -> None:
+    axs = kx.plot(DAILY, "date", "temp", "calendar")
+    assert [a.get_ylabel() for a in axs] == ["2025", "2026"]
+    assert axs[0].images[-1].get_clim() == axs[1].images[-1].get_clim() == (DAILY.temp.min(), DAILY.temp.max())
+    # the two panels and one colorbar
+    assert len(axs[0].figure.axes) == 3
+
+
+def test_calendar_averages_a_day_or_sums_it() -> None:
+    # 48 hours from Monday 2025-03-03, which is in week 9
+    hours = pd.date_range("2025-03-03", periods=48, freq="h")
+    v = np.arange(48.0)
+    assert _cells(kx.plot(hours, v, "calendar")[0])[:2, 9].tolist() == [v[:24].mean(), v[24:].mean()]
+    assert _cells(kx.plot(hours, v, "calendar-sum")[0])[:2, 9].tolist() == [v[:24].sum(), v[24:].sum()]
+
+
+def test_calendar_names_and_borders_the_months() -> None:
+    ax = kx.plot(DAILY, "date", "temp", "calendar")[0]
+    assert [t.get_text() for t in ax.get_xticklabels()] == ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug",
+                                                            "Sep", "Oct", "Nov", "Dec"]
+    assert len(ax.lines) == 11
+    # 2025-02-01 is a Saturday in week 4: the border steps around it
+    assert ax.lines[0].get_xydata().tolist() == [[4.5, -0.5], [4.5, 4.5], [3.5, 4.5], [3.5, 6.5]]
+
+
 # ---------- pandas and polars draw the same ----------
 
 @pytest.mark.parametrize("spec", ["acf", "acf-partial"])
@@ -249,6 +307,12 @@ def test_season_reads_polars_dates() -> None:
     pl = pytest.importorskip("polars")
     frame = _to_polars(DAILY).with_columns(pl.col("date").str.to_date())
     assert _drawn(kx.plot(frame, "date", "temp", "season")) == _drawn(kx.plot(DAILY, "date", "temp", "season"))
+
+
+def test_calendar_draws_the_same_from_polars() -> None:
+    pytest.importorskip("polars")
+    assert _drawn(kx.plot(_to_polars(SHUFFLED), "date", "sales", "calendar-sum")) == _drawn(
+        kx.plot(_same(SHUFFLED), "date", "sales", "calendar-sum"))
 
 
 def test_acf_finds_polars_nulls() -> None:

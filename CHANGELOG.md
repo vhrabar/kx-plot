@@ -12,6 +12,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
   `kx.plot(dates, values, 'acf')` sorts by date first. `partial` for the partial autocorrelation.
 - **Plot kind** `season`: one line per year across the months, at each month's mean; `week` for the weekdays,
   `sum` for totals; `mk`, `endlab`.
+- **Plot kind** `calendar`: a heat map of days, a panel per year with a column per week, missing days grey;
+  `sum`, `nocb`, `sym`, `logc`.
 
 ### Removed
 

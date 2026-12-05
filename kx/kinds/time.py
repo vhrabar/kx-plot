@@ -14,7 +14,7 @@ from numpy.typing import ArrayLike
 from .. import _stats
 from .._frame import column, name, wrap
 from .._spec import kind
-from .._util import endlabels
+from .._util import COLOUR, endlabels, norm, split
 from .basic import _mk
 
 MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
@@ -32,7 +32,8 @@ def _numbers(v: ArrayLike, what: str, kind: str) -> np.ndarray:
     s = column(v)
     if not s.dtype.is_numeric():
         raise ValueError(f"{kind} needs numbers, and {what} holds {s.dtype}")
-    gaps = s.null_count()                       # first: a pandas Int64 with a gap holds pd.NA, not a float
+    # nulls first: a pandas Int64 with a gap holds pd.NA, not a float
+    gaps = s.null_count()
     if not gaps:
         out = s.to_numpy().astype(float)
         gaps = int(np.count_nonzero(~np.isfinite(out)))
@@ -61,6 +62,22 @@ def _dates(x: ArrayLike, kind: str) -> nw.Series:
     if s.dtype not in (nw.Date, nw.Datetime):
         raise ValueError(f"{kind} needs dates as x, and x holds {s.dtype}")
     return s
+
+
+def _dated(x: ArrayLike, y: ArrayLike, kind: str) -> tuple[nw.Series, np.ndarray]:
+    """x as dates and y as floats, only the rows with both: kinds that aggregate by date leave out a missing
+    value, as a group-by does."""
+    t = _dates(x, kind)
+    s = column(y)
+    if not s.dtype.is_numeric():
+        raise ValueError(f"{kind} needs numbers as y, and y holds {s.dtype}")
+    v = s.cast(nw.Float64).to_numpy()
+    if len(t) != len(v):
+        raise ValueError(f"x has {len(t)} dates but y has {len(v)} values")
+    keep = ~t.is_null().to_numpy() & np.isfinite(v)
+    if not keep.any():
+        raise ValueError(f"{kind} found no date with a value to draw")
+    return t.filter(keep.tolist()), v[keep]
 
 
 def _times(x: ArrayLike, kind: str) -> np.ndarray:
@@ -121,7 +138,8 @@ def acf(ax: Axes, x: ArrayLike, y: ArrayLike | None, z: None, flags: set[str], l
     else:
         full = _stats.acf(values, lags)
         r, half = full[1:], _stats.bartlett(full, n)
-    edges, top = np.arange(lags + 1) + 0.5, np.r_[half, half[-1]]      # a flat step of band per lag
+    # a flat step of band per lag
+    edges, top = np.arange(lags + 1) + 0.5, np.r_[half, half[-1]]
     ax.fill_between(edges, -top, top, step="post", color=mpl.rcParams["grid.color"], alpha=0.6, linewidth=0,
                     zorder=0)
     ax.axhline(0, color=mpl.rcParams["text.color"], linewidth=0.8, alpha=0.6, zorder=1)
@@ -142,20 +160,10 @@ def season(ax: Axes, x: ArrayLike, y: ArrayLike, z: None, flags: set[str], **kw:
     and a month with none leaves a gap, so a year that starts mid-way draws only its months.
     week = across the weekdays, Mon to Sun, sum = the total instead of the mean (for counts, such as sales),
     mk = a marker on every point, endlab = each year's name at its line's end instead of a legend. kw: ax.plot."""
-    t = _dates(x, "season")
-    values = column(y)
-    if not values.dtype.is_numeric():
-        raise ValueError(f"season needs numbers as y, and y holds {values.dtype}")
-    v = values.cast(nw.Float64).to_numpy()
-    if len(t) != len(v):
-        raise ValueError(f"x has {len(t)} dates but y has {len(v)} values")
+    t, v = _dated(x, y, "season")
     names = WEEKDAYS if "week" in flags else MONTHS
-    keep = ~t.is_null().to_numpy() & np.isfinite(v)
-    years = t.dt.year().to_numpy()[keep].astype(int)
-    slots = (t.dt.weekday() if "week" in flags else t.dt.month()).to_numpy()[keep].astype(int) - 1
-    v = v[keep]
-    if not len(v):
-        raise ValueError("season found no date with a value to draw")
+    years = t.dt.year().to_numpy().astype(int)
+    slots = (t.dt.weekday() if "week" in flags else t.dt.month()).to_numpy().astype(int) - 1
     steps = np.arange(1, len(names) + 1)
     for year in np.unique(years):
         here = years == year
@@ -173,3 +181,99 @@ def season(ax: Axes, x: ArrayLike, y: ArrayLike, z: None, flags: set[str], **kw:
         endlabels(ax)
     else:
         ax.legend(title="year")
+
+
+# calendar: inches a day, in a figure of its own
+CELL = 0.2
+
+
+def _days(t: nw.Series) -> np.ndarray:
+    """Each date's day as datetime64[D], from its year, month and day: a time-zoned date stays on its own day."""
+    year, month, day = (getattr(t.dt, part)().to_numpy().astype(int) for part in ("year", "month", "day"))
+    months = (year - 1970).astype("datetime64[Y]").astype("datetime64[M]") + (month - 1).astype("timedelta64[M]")
+    return months.astype("datetime64[D]") + (day - 1).astype("timedelta64[D]")
+
+
+def _weekday(days: np.ndarray) -> np.ndarray:
+    """Monday 0 to Sunday 6 (1970-01-01 was a Thursday)."""
+    return (days.astype(int) + 3) % 7
+
+
+def _year_grid(year: int) -> tuple[np.datetime64, int, int]:
+    """A year's 1 January, the row it falls on (its weekday) and the number of days."""
+    first = np.datetime64(year - 1970, "Y").astype("datetime64[D]")
+    after = np.datetime64(year - 1969, "Y").astype("datetime64[D]")
+    return first, int(_weekday(first)), int((after - first).astype(int))
+
+
+def _place(days: np.ndarray, first: np.datetime64, start: int) -> tuple[np.ndarray, np.ndarray]:
+    """The row (weekday) and column (week) of each day in its year's grid, week 0 holding 1 January."""
+    return _weekday(days), ((days - first).astype(int) + start) // 7
+
+
+def _month_borders(ax: Axes, first: np.datetime64, start: int) -> list[float]:
+    """A thin line between each month and the next, stepping where a week holds both, and the centre column of
+    each month for its name."""
+    months = first.astype("datetime64[M]") + np.arange(13).astype("timedelta64[M]")
+    firsts = months.astype("datetime64[D]")
+    rows, cols = _place(firsts, first, start)
+    line = {"color": mpl.rcParams["text.color"], "linewidth": 0.8, "alpha": 0.6, "zorder": 3,
+            "solid_capstyle": "butt"}
+    for r, c in zip(rows[1:12], cols[1:12], strict=True):
+        if r == 0:
+            ax.plot([c - 0.5, c - 0.5], [-0.5, 6.5], **line)
+        else:
+            ax.plot([c + 0.5, c + 0.5, c - 0.5, c - 0.5], [-0.5, r - 0.5, r - 0.5, 6.5], **line)
+    lasts = _place(firsts[1:] - np.timedelta64(1, "D"), first, start)[1]
+    return [(a + b) / 2 for a, b in zip(cols[:12], lasts, strict=True)]
+
+
+@kind("calendar", flags=("sum", *COLOUR), check=_one_series, panels=True)
+def calendar(ax: Axes, x: ArrayLike, y: ArrayLike, z: None, flags: set[str], **kw: Any) -> np.ndarray:
+    """A heat map of days, one panel per year: a column per week, Mon to Sun down it, each day coloured by its
+    value. kx.plot(dates, values, 'calendar'). Days of the year with no value are grey, so a gap shows; many values
+    on one day are averaged. The years share one colour scale and one colorbar, and thin lines mark the months.
+    sum = the total of each day instead of the mean (for counts, such as sales), nocb = no colorbar,
+    sym = colours symmetric around 0, logc = log colour scale. Returns a panel per year. kw: ax.imshow."""
+    t, v = _dated(x, y, "calendar")
+    days, where = np.unique(_days(t), return_inverse=True)
+    total, count = np.bincount(where, weights=v), np.bincount(where)
+    values = total if "sum" in flags else total / count
+    scale = norm(values, flags) or mpl.colors.Normalize()
+    # one scale for every year
+    scale.autoscale_None(values)
+    years = np.unique(days.astype("datetime64[Y]").astype(int) + 1970)
+    grids = [_year_grid(int(year)) for year in years]
+    weeks = max((n - 1 + start) // 7 + 1 for _, start, n in grids)
+    fig = ax.figure
+    # a figure of its own is sized to the days; a cell of a bigger figure keeps that figure
+    if len(fig.axes) == 1:
+        fig.set_size_inches(weeks * CELL + 2.2, len(years) * (7 * CELL + 0.6) + 0.3)
+        if fig.get_layout_engine() is None:
+            fig.set_layout_engine("constrained")
+    axs = split(ax, len(years), 1, hspace=0.15)
+    blank = mpl.colors.ListedColormap([mpl.rcParams["grid.color"]])
+    for a, year, (first, start, n) in zip(axs, years, grids, strict=True):
+        image, background = np.full((7, weeks), np.nan), np.full((7, weeks), np.nan)
+        background[_place(first + np.arange(n).astype("timedelta64[D]"), first, start)] = 1
+        here = (days >= first) & (days < first + np.timedelta64(n, "D"))
+        image[_place(days[here], first, start)] = values[here]
+        a.imshow(background, cmap=blank, alpha=0.5, interpolation="nearest", zorder=0)
+        im = a.imshow(image, **{"norm": scale, "interpolation": "nearest", "zorder": 1, **kw})
+        centres = _month_borders(a, first, start)
+        a.set_xticks(centres, MONTHS)
+        a.xaxis.tick_top()
+        # every other day: seven labels overlap in a small cell
+        a.set_yticks(range(0, 7, 2), WEEKDAYS[::2], fontsize="small")
+        a.tick_params(length=0)
+        a.set_ylabel(str(year))
+        for spine in a.spines.values():
+            spine.set_visible(False)
+        a.set_xlim(-0.5, weeks - 0.5)
+        a.set_ylim(6.5, -0.5)
+    if "nocb" not in flags:
+        series = name(y)
+        what = "total" if "sum" in flags else None
+        text = " ".join(str(w) for w in (what, series) if w is not None)
+        fig.colorbar(im, ax=list(axs), label=text, shrink=min(1.0, 0.5 + 0.25 * len(axs)))
+    return axs
