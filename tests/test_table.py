@@ -1,5 +1,5 @@
 """Table and 2-D kinds: heat, crosstab, missing, nullmap, hexbin, pair, cluster, mosaic, treemap, sunburst,
-target."""
+target, joint."""
 from collections.abc import Callable
 
 import matplotlib as mpl
@@ -616,6 +616,33 @@ def test_target_sorts_categories_only() -> None:
         kx.plot(PASSENGERS, "age", "survived", "target-sort")
 
 
+# ---------- joint ----------
+
+def test_joint_draws_the_scatter_and_a_histogram_on_each_margin() -> None:
+    main, top, right = kx.plot(PASSENGERS, "age", "fare", "joint")
+    assert len(main.collections[0].get_offsets()) == len(PASSENGERS)
+    assert top.get_xlim() == main.get_xlim()
+    assert right.get_ylim() == main.get_ylim()
+    assert sum(b.get_height() for b in top.patches) == PASSENGERS.age.notna().sum()
+    assert sum(b.get_width() for b in right.patches) == len(PASSENGERS)
+    assert (main.get_xlabel(), main.get_ylabel()) == ("age", "fare")
+
+
+def test_joint_splits_the_margins_by_a_categorical_z() -> None:
+    main, top, right = kx.plot(PASSENGERS, "age", "fare", "sex", spec="joint")
+    colours = [to_hex(c.get_facecolor()[0]) for c in main.collections]
+    assert [to_hex(p.get_edgecolor()) for p in top.patches] == colours
+    assert len(right.patches) == 2
+
+
+def test_joint_fills_a_grid_cell_with_the_scatter_flags() -> None:
+    cells = kx.grid(2)
+    main, top, _ = kx.plot(PASSENGERS, "age", "fare", "joint-fit-diag", ax=cells[1], title="age and fare")
+    assert len(main.lines) == 2
+    assert top.get_title() == "age and fare"
+    assert len(main.figure.axes) == 4
+
+
 # ---------- pandas and polars draw the same ----------
 _rng = np.random.default_rng(2)
 TABLE = pd.DataFrame({
@@ -647,6 +674,7 @@ PARITY = {
     "sunburst": lambda f: kx.plot(f(PASSENGERS), "pclass", "sex", "sunburst"),
     "cramers": lambda f: kx.cramers(f(PASSENGERS)),
     "target": lambda f: kx.plot(f(PASSENGERS), "age", "survived", "target-ann"),
+    "joint": lambda f: kx.plot(f(PASSENGERS), "age", "fare", "sex", spec="joint"),
 }
 
 

@@ -88,7 +88,8 @@ def plot(*data: DataFrame | Column | str, spec: str | Spec | None = None, title:
         if title and kind.panels and alone:
             fig.suptitle(title)                 # the panels fill the figure: one title over them all
         elif title and kind.panels:
-            _title_over(axs[0], title)
+            # over the first panel in the top row, which need not come first: joint returns its scatter first
+            _title_over(min(axs, key=lambda a: a.get_subplotspec().rowspan.start), title)
         elif title:
             axs[0].set_title(title)
         if "tight" in flags and not isinstance(fig.get_layout_engine(), ConstrainedLayoutEngine):

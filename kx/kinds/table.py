@@ -18,8 +18,8 @@ from .. import _stats
 from .._frame import column, wrap
 from .._metrics import binary
 from .._spec import kind
-from .._util import COLOUR, colorbar, diagonal, ink, label, norm, split
-from .basic import _bars, _levels
+from .._util import COLOUR, categories, colorbar, diagonal, ink, label, norm, split
+from .basic import _bars, _check_scatter, _levels, scatter
 from .dist import bandwidth, density
 
 MAX_PAIRS = 8
@@ -697,3 +697,60 @@ def target(ax: Axes, x: ArrayLike, y: ArrayLike, z: None, flags: set[str], bins:
     else:
         ax.set_ylabel(f"rate of {what}" if positive in (1, True) else f"rate of {what} = {positive}")
         ax.yaxis.set_major_formatter(mpl.ticker.PercentFormatter(1))
+
+
+# ---------- joint ----------
+
+def _margin(ax: Axes, values: np.ndarray, edges: np.ndarray, side: str, **kw: Any) -> None:
+    """A histogram along a margin of joint: above the scatter (side 'x') or beside it ('y'), with no axis of its
+    own but the one it shares with the scatter."""
+    ax.hist(values[np.isfinite(values)], bins=edges, orientation="vertical" if side == "x" else "horizontal", **kw)
+    if side == "x":
+        ax.tick_params(labelbottom=False)
+        ax.set_yticks([])
+    else:
+        ax.tick_params(labelleft=False)
+        ax.set_xticks([])
+    for spine in ("top", "right", "left" if side == "x" else "bottom"):
+        ax.spines[spine].set_visible(False)
+
+
+@kind("joint", flags=("diag", "fit", *COLOUR), check=_check_scatter, panels=True)
+def joint(ax: Axes, x: ArrayLike, y: ArrayLike, z: ArrayLike | None, flags: set[str], bins: int = 30,
+          **kw: Any) -> np.ndarray:
+    """scatter with how x and y are spread along its margins: a histogram of x above, of y to the right.
+    kx.plot(df, 'age', 'fare', 'sex', spec='joint'). z colours the points as in scatter; a categorical z also
+    splits the margins, a step histogram per group in its colour. diag, fit, nocb, sym and logc as in scatter.
+    bins= the margins' bins (30). Returns the panels: scatter, top margin, right margin. kw: ax.scatter."""
+    top, corner, main, right = split(ax, 2, 2, width_ratios=[4, 1], height_ratios=[1, 4], wspace=0.05,
+                                     hspace=0.05)
+    top.sharex(main)
+    right.sharey(main)
+    numeric_z = z is not None and categories(z) is None
+    # a numeric z's colorbar goes in the corner, so the scatter stays as wide as the top margin
+    scatter(main, x, y, z, flags | {"nocb"} if numeric_z else flags, **kw)
+    main.set_xlabel(label(x, ""))
+    main.set_ylabel(label(y, ""))
+    xs, ys = np.asarray(x, dtype=float).ravel(), np.asarray(y, dtype=float).ravel()
+    xedges = np.histogram_bin_edges(xs[np.isfinite(xs)], bins)
+    yedges = np.histogram_bin_edges(ys[np.isfinite(ys)], bins)
+    cats = None if z is None else categories(z)
+    if cats is None:
+        bar = {"color": "C0" if z is None else mpl.rcParams["text.color"], "alpha": 0.6}
+        _margin(top, xs, xedges, "x", **bar)
+        _margin(right, ys, yedges, "y", **bar)
+    else:
+        zs = np.asarray(z, dtype=object).ravel()
+        for c, points in zip(cats, main.collections, strict=True):
+            m = zs == c
+            if m.any():
+                step = {"histtype": "step", "color": points.get_facecolor()[0], "linewidth": 1.5}
+                _margin(top, xs[m], xedges, "x", **step)
+                _margin(right, ys[m], yedges, "y", **step)
+    if numeric_z and "nocb" not in flags:
+        corner.set_axis_off()
+        cax = corner.inset_axes([0.1, 0.1, 0.12, 0.8])
+        main.figure.colorbar(main.collections[0], cax=cax, label=label(z, "z"))
+    else:
+        corner.remove()
+    return np.array([main, top, right])
