@@ -16,6 +16,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
   `sum`, `nocb`, `sym`, `logc`.
 - **Plot kind** `target`: the target rate per bin of a feature, with the rows per bin; `ann`, `sort`.
 - **Plot kind** `joint`: a scatter with a histogram of x and of y on its margins, split by a categorical z.
+- `kx.overview(df, target=None)`: a first look at a table in one figure, a panel per column.
 
 ### Removed
 

@@ -45,6 +45,7 @@ kx.datasets() lists them.
 kx.missing(df): the share of missing values per column, the same as kx.plot(df, 'missing-ann').
 kx.grid(5): a figure of 5 panels as a flat array of axes, for kx.plot(..., ax=).
 kx.roc_auc(y_true, score) and kx.pr_ap(y_true, score): area under the ROC curve and average precision, in numpy.
+kx.overview(df, target='survived'): a first look at a table: missing values, correlations, a panel per column.
 kx.evaluate(y_true, score): a model report, the panels picked from the data (binary, multiclass or regression).
 kx.embed(df, by='label'): the rows in 2-D (PCA; method='tsne' or 'umap' with pip install 'kx-plot[embed]').
 kx.cramers(df): how strongly each pair of categorical columns goes together (Cramér's V), as a heat map.
@@ -68,6 +69,7 @@ from ._embed import embed
 from ._evaluate import evaluate
 from ._grid import grid
 from ._metrics import pr_ap, roc_auc
+from ._overview import overview
 from ._plot import plot
 from ._save import save
 from ._spec import COMMON_FLAGS, KINDS, Spec, all_flags, parse
@@ -87,8 +89,8 @@ from ._theme import (
 from .typing import DataFrame
 
 __all__ = ["BREWER_CMAPS", "BUILTIN_CMAPS", "VENDORED_CMAPS", "Spec", "__version__", "cmaps", "context", "cramers",
-           "datasets", "embed", "evaluate", "grammar", "grid", "load", "missing", "palette", "palettes", "parse",
-           "plot", "pr_ap", "register", "roc_auc", "save", "show", "source", "styles", "typing", "use"]
+           "datasets", "embed", "evaluate", "grammar", "grid", "load", "missing", "overview", "palette", "palettes",
+           "parse", "plot", "pr_ap", "register", "roc_auc", "save", "show", "source", "styles", "typing", "use"]
 
 
 def _version() -> str:

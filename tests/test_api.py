@@ -1,4 +1,4 @@
-"""Transparency (show, grammar, source), kx.grid and kx.save."""
+"""Transparency (show, grammar, source), kx.grid, kx.save and kx.overview."""
 import subprocess
 import sys
 import typing
@@ -297,3 +297,43 @@ def test_typing_names_the_input_types() -> None:
     assert typing.get_type_hints(kx.evaluate)["y"] == kx.typing.Column
     for f in (kx.missing, kx.embed, kx.load):
         typing.get_type_hints(f)                # every public annotation resolves
+
+
+# ---------- overview ----------
+PASSENGERS = kx.load("passengers")
+
+
+def test_overview_draws_missing_correlation_and_a_panel_per_column() -> None:
+    axs = kx.overview(PASSENGERS)
+    assert [a.get_title() for a in axs] == ["missing values", "correlation", "age", "fare", "sex", "pclass", "port",
+                                            "deck", "ticket_type", "survived"]
+    # the figure's only text is its suptitle; get_suptitle needs matplotlib 3.8
+    assert [t.get_text() for t in axs[0].figure.texts] == [
+        "500 rows, 8 columns: 4 numeric, 4 categorical; 3 with missing values"]
+    # age a hist, sex a count, most common first
+    assert axs[2].get_ylabel() == ""
+    assert [t.get_text() for t in axs[4].get_xticklabels()] == ["male", "female"]
+
+
+def test_overview_with_a_target_draws_each_column_against_it() -> None:
+    axs = kx.overview(PASSENGERS, target="survived")
+    assert [a.get_title() for a in axs][1:4] == ["correlation", "survived", "age"]
+    assert {a.get_ylabel() for a in axs[3:]} == {"rate of survived"}
+    assert axs[1].get_xticklabels()[-1].get_text() == "survived"
+
+
+def test_overview_skips_and_names_what_it_cannot_draw() -> None:
+    df = pd.DataFrame({"id": [f"r{i}" for i in range(30)], "c": 1.0, "a": np.arange(30.0), "b": np.ones(30) * 2,
+                       "g": ["u", "v"] * 15})
+    df.loc[0, "b"] = 3.0
+    axs = kx.overview(df, top=1, spec="dark")
+    # no missing panel and, with one numeric column shown, no correlation
+    assert [a.get_title() for a in axs] == ["a"]
+    assert axs[0].figure.texts[0].get_text().endswith("skipped: id (30 values); c (constant); 2 past top=1: b, g")
+    assert mpl.colors.to_hex(axs[0].get_facecolor()) == "#111418"
+
+
+def test_overview_draws_the_same_from_polars() -> None:
+    pytest.importorskip("polars")
+    assert _drawn(kx.overview(_to_polars(PASSENGERS), target="survived")) == _drawn(
+        kx.overview(PASSENGERS, target="survived"))

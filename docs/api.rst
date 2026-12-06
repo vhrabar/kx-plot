@@ -9,6 +9,7 @@ Plotting
 .. autofunction:: kx.plot
 .. autofunction:: kx.grid
 .. autofunction:: kx.save
+.. autofunction:: kx.overview
 .. autofunction:: kx.evaluate
 .. autofunction:: kx.embed
 .. autofunction:: kx.cramers
