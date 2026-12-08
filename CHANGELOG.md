@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-08
+
 ### Added
 
 - **Plot kind** `acf`: the autocorrelation of a series at lags 1 to `lags=`, in Bartlett's 95% band;
@@ -376,7 +378,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - `kx.use`, `kx.show`, `kx.source`, `kx.grammar`, `kx.load` and the demo CSVs
 - a workflow that publishes the dataset to Kaggle
 
-[Unreleased]: https://github.com/vhrabar/kx-plot/compare/v0.8.0...HEAD
+[Unreleased]: https://github.com/vhrabar/kx-plot/compare/v0.9.0...HEAD
+[0.9.0]: https://github.com/vhrabar/kx-plot/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/vhrabar/kx-plot/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/vhrabar/kx-plot/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/vhrabar/kx-plot/compare/v0.5.0...v0.6.0
