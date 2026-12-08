@@ -1,6 +1,6 @@
 """
 Write the machine-learning demo tables to kx/data/: binary, multiclass, regression, history, importance, curves
-and cv.
+and cv as CSV, and shap as NPZ.
 """
 import os
 
@@ -94,13 +94,45 @@ def cv(rng: np.random.Generator, folds: int = 5) -> pd.DataFrame:
     return df
 
 
-def make(seed: int = SEED) -> dict[str, pd.DataFrame]:
+def shap(rng: np.random.Generator, n: int = 500) -> dict[str, np.ndarray]:
+    """SHAP values of an additive model on the log-odds, with the feature values. For a sum of one term per
+    feature the exact SHAP value is the term minus its mean, so no shap package is needed. income and tenure
+    matter most, discount is squared (both ends push up), device is a category coded 0, 1, 2, hour hardly matters."""
+    data = {
+        "age": rng.normal(40, 12, n).clip(18, 80).round(),
+        "income": rng.lognormal(10.5, 0.5, n).round(-2),
+        "tenure": rng.uniform(0, 10, n).round(1),
+        "visits": rng.poisson(5, n).astype(float),
+        "discount": rng.uniform(0, 0.4, n).round(2),
+        "device": rng.choice(3, n, p=[0.5, 0.3, 0.2]).astype(float),
+        "reviews": rng.poisson(2, n).astype(float),
+        "hour": rng.integers(0, 24, n).astype(float),
+    }
+    terms = {
+        "age": 0.02 * data["age"],
+        "income": 0.9 * np.log(data["income"]),
+        "tenure": -0.25 * data["tenure"],
+        "visits": 0.12 * data["visits"],
+        "discount": 15 * (data["discount"] - 0.2) ** 2,
+        "device": np.array([0.0, 0.5, -0.6])[data["device"].astype(int)],
+        "reviews": 0.06 * data["reviews"],
+        "hour": 0.01 * np.sin(data["hour"] / 24 * 2 * np.pi),
+    }
+    values = np.column_stack([t - t.mean() for t in terms.values()]).round(4)
+    return {"values": values, "data": np.column_stack(list(data.values())), "features": np.array(list(data))}
+
+
+def make(seed: int = SEED) -> dict[str, pd.DataFrame | dict[str, np.ndarray]]:
     rng = np.random.default_rng(seed)
-    return {f.__name__: f(rng) for f in (binary, multiclass, regression, history, importance, curves, cv)}
+    return {f.__name__: f(rng) for f in (binary, multiclass, regression, history, importance, curves, cv, shap)}
 
 
 if __name__ == "__main__":
-    for name, df in make().items():
-        out = os.path.join(DATA, f"{name}.csv")
-        df.to_csv(out, index=False)
+    for name, table in make().items():
+        if isinstance(table, dict):
+            out = os.path.join(DATA, f"{name}.npz")
+            np.savez_compressed(out, **table)
+        else:
+            out = os.path.join(DATA, f"{name}.csv")
+            table.to_csv(out, index=False)
         print(f"wrote {out}")

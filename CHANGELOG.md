@@ -19,6 +19,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - `kx.overview(df, target=None)`: a first look at a table in one figure, a panel per column.
 - **Plot kind** `folds`: cross-validation scores, a dot per fold and a tick at the mean per model; `sort`, `ann`,
   `paired`. **Dataset** `cv`.
+- **Plot kind** `shap`: the SHAP beeswarm summary from values and data or a `shap.Explanation`, without
+  importing shap; `top=`, `nocb`. **Dataset** `shap`.
 
 ### Removed
 

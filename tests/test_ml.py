@@ -1,5 +1,6 @@
 """Machine-learning kinds, kx.evaluate and the metrics behind them."""
 from collections.abc import Callable
+from types import SimpleNamespace
 
 import matplotlib as mpl
 import numpy as np
@@ -614,6 +615,50 @@ def test_folds_needs_every_model_on_every_fold() -> None:
         kx.plot(CV.assign(rf=CV.rf.where(CV.fold < 5)), "folds")
 
 
+# ---------- shap ----------
+SHAP = kx.load("shap")
+SHAP_DATA = pd.DataFrame(SHAP["data"], columns=SHAP["features"])
+
+
+def _swarm_points(ax: Axes) -> list[np.ndarray]:
+    """The points of each row, top first: the scatters with points in them, one per feature here (no text)."""
+    return [c.get_offsets() for c in ax.collections if len(c.get_offsets())]
+
+
+def test_shap_rows_by_mean_abs_shap_with_points_at_their_values() -> None:
+    ax = kx.plot(SHAP["values"], SHAP_DATA, "shap")
+    order = np.argsort(-np.abs(SHAP["values"]).mean(axis=0))
+    assert [t.get_text() for t in ax.get_yticklabels()] == list(SHAP["features"][order])
+    for i, (j, points) in enumerate(zip(order, _swarm_points(ax), strict=True)):
+        assert np.array_equal(points[:, 0], SHAP["values"][:, j])
+        assert np.abs(points[:, 1] - i).max() < 0.5
+
+
+def test_shap_colours_follow_the_feature_values() -> None:
+    values, data = np.array([[1.0], [-1.0], [0.5]]), np.array([[10.0], [0.0], [5.0]])
+    ax = kx.plot(values, data, "shap")
+    shown = next(c for c in ax.collections if len(c.get_offsets()))
+    assert shown.get_array().tolist() == [1, 0, 0.5]
+    assert [t.get_text() for t in ax.figure.axes[1].get_yticklabels()] == ["low", "high"]
+
+
+def test_shap_reads_an_explanation_and_keeps_the_top() -> None:
+    explanation = SimpleNamespace(values=SHAP["values"], data=SHAP["data"], feature_names=list(SHAP["features"]))
+    ax = kx.plot(explanation, "shap", top=3)
+    assert [t.get_text() for t in ax.get_yticklabels()] == ["tenure", "income", "device"]
+    assert ax.get_ylabel() == "feature, top 3 (5 left out)"
+
+
+@pytest.mark.parametrize(("data", "match"), [
+    (np.zeros((500, 7)), r"\(500, 8\) and the feature values \(500, 7\)"),
+    (None, r"pick one class: values\[:, :, k\]"),
+])
+def test_shap_shape_errors(data: np.ndarray | None, match: str) -> None:
+    values = SHAP["values"] if data is not None else np.zeros((5, 3, 2))
+    with pytest.raises(ValueError, match=match):
+        kx.plot(values, data, "shap") if data is not None else kx.plot(values, "shap")
+
+
 # ---------- metrics ----------
 _I = np.arange(200)
 SCORE = np.round(((_I * 7919) % 200) / 200, 1)            # 11 distinct values, so many tied scores
@@ -750,6 +795,7 @@ PARITY = {
     "roc 2-D score": lambda f: kx.plot(f(_LABELS), f(_CLASSES), "roc"),
     "loss history": lambda f: kx.plot(f(_HISTORY), "loss-best"),
     "folds": lambda f: kx.plot(f(CV), "folds-paired-ann"),
+    "shap": lambda f: kx.plot(SHAP["values"], f(SHAP_DATA), "shap"),
     "evaluate multiclass": lambda f: kx.evaluate(f(_LABELS), f(_CLASSES)),
     "evaluate regression": lambda f: kx.evaluate(f(_REGRESSION["y"]), f(_REGRESSION["pred"])),
 }

@@ -315,13 +315,17 @@ def resid(ax: Axes, x: ArrayLike, y: ArrayLike, z: ArrayLike | None, flags: set[
     ax.set_ylabel("residual (actual - predicted)")
 
 
+def _check_top(top: object) -> None:
+    if isinstance(top, bool) or not isinstance(top, (int, np.integer)) or top < 1:
+        raise ValueError(f"top= is how many features to keep, a whole number from 1; got {top!r}")
+
+
 @kind("imp", value_axis="x")
 def imp(ax: Axes, x: ArrayLike, y: ArrayLike, z: ArrayLike | None, flags: set[str], top: int = 20,
         **kw: Any) -> None:
     """Feature importance: kx.plot(df, 'feature', 'importance', 'std', 'imp'), bars lying down with the largest on
     top and z as error bars. top= keeps the largest (20); the y label says how many were left out. kw: ax.barh."""
-    if isinstance(top, bool) or not isinstance(top, (int, np.integer)) or top < 1:
-        raise ValueError(f"top= is how many features to keep, a whole number from 1; got {top!r}")
+    _check_top(top)
     names = np.asarray(x, dtype=object).ravel()
     values = np.asarray(y, dtype=float).ravel()
     spread = None if z is None else np.asarray(z, dtype=float).ravel()
@@ -414,6 +418,97 @@ def folds(ax: Axes, x: Any, y: None, z: None, flags: set[str], metric: str = "sc
     ax.set_yticks(range(len(order)), [str(models[i]) for i in order])
     ax.set_ylim(len(order) - 0.5, -0.5)
     ax.set_xlabel(metric)
+
+
+def _check_shap(y: Any, z: Any, flags: set[str]) -> None:
+    if z is not None:
+        raise ValueError("kind 'shap' takes the SHAP values and the feature values (or an Explanation); no z")
+
+
+def _explained(x: Any, y: Any) -> tuple[np.ndarray, Any, list[str] | None]:
+    """(values, data, names) from a shap.Explanation, read by its attributes so shap need not be imported, or
+    from the arrays as given."""
+    if not isinstance(x, np.ndarray) and hasattr(x, "values") and hasattr(x, "feature_names"):
+        if y is not None:
+            raise ValueError("kind 'shap' reads the feature values from the Explanation; give no y")
+        names = None if x.feature_names is None else [str(n) for n in x.feature_names]
+        return np.asarray(x.values, dtype=float), wrap(x.data), names
+    return np.asarray(x, dtype=float), y, None
+
+
+def _feature_values(data: Any, shape: tuple[int, ...]) -> tuple[np.ndarray, list[str] | None]:
+    """data as a float matrix of shape (text columns as NaN) and its column names, if it has any."""
+    if isinstance(data, nw.DataFrame):
+        cols = [data.get_column(c) for c in data.columns]
+        matrix = np.column_stack([c.cast(nw.Float64).to_numpy() if c.dtype.is_numeric()
+                                  else np.full(len(c), np.nan) for c in cols]) if cols else np.empty((len(data), 0))
+        names = [str(c) for c in data.columns]
+    else:
+        matrix, names = np.asarray(data, dtype=float), None
+    if matrix.shape != shape:
+        raise ValueError(f"the SHAP values are {shape} and the feature values {matrix.shape}: one SHAP value per "
+                         "feature value, so the shapes must match")
+    return matrix, names
+
+
+def _swarm(v: np.ndarray, bins: int = 100) -> np.ndarray:
+    """An offset up or down per point: v binned along x, the points of a bin stacked out from the middle
+    (0, 1, -1, 2, -2, ...), scaled so the busiest bin fills the row (±0.4)."""
+    lo, hi = v.min(), v.max()
+    at = np.zeros(len(v), dtype=int) if hi == lo else np.round((v - lo) / (hi - lo) * bins).astype(int)
+    order = np.argsort(at, kind="stable")
+    # the rank of each point within its bin
+    k = np.arange(len(v)) - np.searchsorted(at[order], at[order])
+    off = np.empty(len(v))
+    off[order] = np.where(k % 2, (k + 1) // 2, -(k // 2))
+    top = np.abs(off).max()
+    return off * 0.4 / top if top else off
+
+
+@kind("shap", flags=("nocb",), needs_y=False, check=_check_shap, value_axis="x")
+def shap(ax: Axes, x: Any, y: Any, z: None, flags: set[str], top: int = 20, **kw: Any) -> None:
+    """SHAP summary (beeswarm): kx.plot(values, data, 'shap') with the SHAP values and the feature values, both
+    (samples, features), or kx.plot(explanation, 'shap') for a shap.Explanation. A row per feature, the largest
+    mean |SHAP| on top, a point per sample at its SHAP value, piled up and down where samples crowd. The colour is
+    the feature value, from its 5th to its 95th percentile on the theme's colormap (text columns grey); without
+    data the points are one colour. Names come from data's columns, .feature_names, or f0, f1, ...
+    top= keeps the largest (20); the y label says how many were left out. nocb = no colorbar. kw: ax.scatter."""
+    _check_top(top)
+    values, data, names = _explained(x, y)
+    if values.ndim == 3:
+        raise ValueError(f"the SHAP values are 3-D {values.shape}, one slice per class; pick one class: "
+                         "values[:, :, k]")
+    if values.ndim != 2:
+        raise ValueError(f"the SHAP values need a row per sample and a column per feature, got shape {values.shape}")
+    matrix, columns = (None, None) if data is None else _feature_values(data, values.shape)
+    names = columns or names or [f"f{j}" for j in range(values.shape[1])]
+    order = np.argsort(-np.abs(values).mean(axis=0), kind="stable")[:top]
+    cmap = plt.get_cmap(plt.rcParams["image.cmap"])
+    for i, j in enumerate(order):
+        v = values[:, j]
+        rows = i + _swarm(v)
+        if matrix is None:
+            ax.scatter(v, rows, **{"s": 8, "color": "C0", "linewidths": 0, **kw})
+            continue
+        f = matrix[:, j]
+        known = ~np.isnan(f)
+        lo, hi = np.percentile(f[known], [5, 95]) if known.any() else (0, 0)
+        if hi == lo and known.any():
+            lo, hi = f[known].min(), f[known].max()
+        scaled = np.clip((f - lo) / (hi - lo), 0, 1) if hi > lo else np.full(len(f), 0.5)
+        ax.scatter(v[~known], rows[~known], s=8, color="0.6", linewidths=0)
+        ax.scatter(v[known], rows[known], **{"s": 8, "c": scaled[known], "cmap": cmap, "vmin": 0, "vmax": 1,
+                                             "linewidths": 0, **kw})
+    ax.axvline(0, color=plt.rcParams["text.color"], linewidth=1, alpha=0.6, zorder=0)
+    ax.set_yticks(range(len(order)), [names[j] for j in order])
+    ax.set_ylim(len(order) - 0.5, -0.5)
+    left = values.shape[1] - len(order)
+    ax.set_ylabel("feature" + (f", top {top} ({left} left out)" if left else ""))
+    ax.set_xlabel("SHAP value")
+    if matrix is not None:
+        bar = colorbar(ax, mpl.cm.ScalarMappable(mpl.colors.Normalize(0, 1), cmap), "feature value", flags)
+        if bar is not None:
+            bar.set_ticks([0, 1], labels=["low", "high"])
 
 
 def _folds(a: ArrayLike, n: int, name: str) -> tuple[np.ndarray, np.ndarray | None]:
