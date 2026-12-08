@@ -17,6 +17,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - **Plot kind** `target`: the target rate per bin of a feature, with the rows per bin; `ann`, `sort`.
 - **Plot kind** `joint`: a scatter with a histogram of x and of y on its margins, split by a categorical z.
 - `kx.overview(df, target=None)`: a first look at a table in one figure, a panel per column.
+- **Plot kind** `folds`: cross-validation scores, a dot per fold and a tick at the mean per model; `sort`, `ann`,
+  `paired`. **Dataset** `cv`.
 
 ### Removed
 

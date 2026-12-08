@@ -371,6 +371,51 @@ def loss(ax: Axes, x: Any, y: None, z: None, flags: set[str], **kw: Any) -> None
     ax.legend()
 
 
+LOW = ("loss", "error")
+
+
+@kind("folds", flags=("sort", "ann", "paired"), table=True, value_axis="x")
+def folds(ax: Axes, x: Any, y: None, z: None, flags: set[str], metric: str = "score", **kw: Any) -> None:
+    """Cross-validation scores: kx.plot(scores, 'folds'), a table with a column per model and a row per fold, or
+    a dict of arrays as cross_val_score gives them: kx.plot({'gbm': s1, 'rf': s2}, 'folds'). A 'fold' column names
+    the folds and is not a model. A row per model, top to bottom, a dot per fold and a tick at the mean.
+    metric= names the scores (the x label): higher is better unless it says loss or error.
+    sort = the best mean on top, ann = the mean ± std at the right of each row, paired = a faint line joining each
+    fold across the models, so a fold that is hard for every model shows as one line apart. kw: the dots (ax.plot)."""
+    x = wrap(x)
+    models = [c for c in x.columns if c != "fold"]
+    text = [str(c) for c in models if not x.get_column(c).dtype.is_numeric()]
+    if not models or text:
+        raise ValueError(f"kind 'folds' takes a column of scores per model; {text or 'there is none'} "
+                         "is not numbers")
+    scores = np.column_stack([x.get_column(c).cast(nw.Float64).to_numpy() for c in models])
+    if np.isnan(scores).any():
+        gaps = [str(c) for c, col in zip(models, scores.T, strict=True) if np.isnan(col).any()]
+        raise ValueError(f"kind 'folds' compares models on the same folds, and {gaps} miss some")
+    names = x.get_column("fold").to_list() if "fold" in x.columns else list(range(1, len(x) + 1))
+    mean, std = scores.mean(axis=0), scores.std(axis=0)
+    order = np.arange(len(models))
+    if "sort" in flags:
+        low = any(w in metric.lower() for w in LOW)
+        order = np.argsort(mean if low else -mean, kind="stable")
+    scores, mean, std = scores[:, order], mean[order], std[order]
+    # each fold a little above or below the row, the same in every row, so a fold's dots line up across models
+    rows = np.arange(len(order)) + np.linspace(-0.15, 0.15, len(names))[:, None]
+    ink = plt.rcParams["text.color"]
+    if "paired" in flags:
+        for k, name in enumerate(names):
+            ax.plot(scores[k], rows[k], color=ink, alpha=0.3, linewidth=1, zorder=1, label=f"fold {name}")
+    ax.plot(scores.ravel(), rows.ravel(), **{"linestyle": "", "marker": "o", "color": "C0", "zorder": 2, **kw})
+    ax.vlines(mean, np.arange(len(order)) - 0.3, np.arange(len(order)) + 0.3, color=ink, linewidth=2, zorder=3)
+    if "ann" in flags:
+        for i, (m, sd) in enumerate(zip(mean, std, strict=True)):
+            ax.annotate(f"{m:.3g} ± {sd:.2g}", (1, i), xycoords=("axes fraction", "data"), xytext=(4, 0),
+                        textcoords="offset points", va="center", annotation_clip=False)
+    ax.set_yticks(range(len(order)), [str(models[i]) for i in order])
+    ax.set_ylim(len(order) - 0.5, -0.5)
+    ax.set_xlabel(metric)
+
+
 def _folds(a: ArrayLike, n: int, name: str) -> tuple[np.ndarray, np.ndarray | None]:
     """Mean and standard deviation across folds (columns) at each x, NaN folds left out. 1-D: the values, no std."""
     v = np.asarray(a, dtype=float)

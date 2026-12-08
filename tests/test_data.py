@@ -72,6 +72,14 @@ def test_ml_datasets_shapes_and_story() -> None:
     assert c.train_1.iloc[-1] < c.train_1.iloc[0]
 
 
+def test_cv_has_a_fold_hard_for_every_model() -> None:
+    cv = kx.load("cv")
+    assert list(cv.columns) == ["fold", "gbm", "rf", "logreg"]
+    assert (cv[["gbm", "rf", "logreg"]].idxmin() == 2).all()
+    assert cv.gbm.mean() - cv.logreg.mean() < cv.gbm.std()
+    assert (cv.gbm > cv.logreg).all()
+
+
 def test_load_unknown() -> None:
     with pytest.raises(ValueError, match="unknown dataset"):
         kx.load("nope")

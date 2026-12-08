@@ -1,5 +1,6 @@
 """
-Write the machine-learning demo tables to kx/data/: binary, multiclass, regression, history, importance and curves.
+Write the machine-learning demo tables to kx/data/: binary, multiclass, regression, history, importance, curves
+and cv.
 """
 import os
 
@@ -82,9 +83,20 @@ def curves(rng: np.random.Generator, folds: int = 5) -> pd.DataFrame:
     return df
 
 
+def cv(rng: np.random.Generator, folds: int = 5) -> pd.DataFrame:
+    """Cross-validation AUC of three models on the same folds: close in mean, their folds overlapping, and fold 3
+    hard for every model. Fold by fold gbm beats logreg each time, which the overlap hides."""
+    hard = rng.normal(0, 0.012, folds)
+    hard[2] -= 0.05
+    df = pd.DataFrame({"fold": np.arange(1, folds + 1)})
+    for name, mean in (("gbm", 0.87), ("rf", 0.86), ("logreg", 0.845)):
+        df[name] = (mean + hard + rng.normal(0, 0.005, folds)).round(4)
+    return df
+
+
 def make(seed: int = SEED) -> dict[str, pd.DataFrame]:
     rng = np.random.default_rng(seed)
-    return {f.__name__: f(rng) for f in (binary, multiclass, regression, history, importance, curves)}
+    return {f.__name__: f(rng) for f in (binary, multiclass, regression, history, importance, curves, cv)}
 
 
 if __name__ == "__main__":

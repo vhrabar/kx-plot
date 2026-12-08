@@ -6,7 +6,7 @@ Token grammar for kx.plot(spec):   kind-theme-flag-flag-...
           | strip | errbar | qq | heat | crosstab | count | missing | nullmap | hexbin | pie | donut | radar | parallel
           | pair | cluster | mosaic | treemap | sunburst | target | joint
           | cm | roc | pr | calib | proba | thresh | gain | lift | pva | resid | imp | loss
-          | lcurve | vcurve | elbow | embed
+          | lcurve | vcurve | elbow | embed | folds
           | imgrid | meanimg | colorhist | imhist | segmask | saliency | miscls
           | acf | season | calendar
   theme : any file name in styles/
@@ -20,7 +20,7 @@ Token grammar for kx.plot(spec):   kind-theme-flag-flag-...
           fit (scatter, joint), norm ann nocb (cm), norm (proba), best (thresh, loss, elbow),
           nocb sym logc (resid), ann sort (pie, donut, target), ann (mosaic, treemap, sunburst), raw (radar),
           mean (parallel), std (meanimg), hsv map (colorhist), hsv (imhist), ann nocb sym logc (embed), partial (acf),
-          week sum mk endlab (season), sum nocb sym logc (calendar).
+          week sum mk endlab (season), sum nocb sym logc (calendar), sort ann paired (folds).
           kx.grammar(kind) lists them.
 by=    : group labels for x, one series per group (kde, ridge, ecdf, box, violin, strip, errbar, qq, count);
          for radar, parallel and pair a column of the table: kx.plot(df, 'radar', by='class')
@@ -32,7 +32,7 @@ data   : a dataframe of any library narwhals reads (pandas, polars, pyarrow, ...
          kx.typing names the types: DataFrame, Series, Column.
 time   : acf takes values in time order, or dates and values: kx.plot(df, 'date', 'temp', 'acf');
          season and calendar take dates and values: kx.plot(df, 'date', 'temp', 'calendar')
-table  : heat, cluster, missing, nullmap, loss, radar, parallel, pair take a whole DataFrame or 2-D array:
+table  : heat, cluster, missing, nullmap, loss, folds, radar, parallel, pair take a whole DataFrame or 2-D array:
          kx.plot(df, 'heat-corr'); a dict or a Keras History works too: kx.plot(model.fit(...), 'loss')
 
 Palettes (kx.use(theme, palette="okabe")): any file name in styles/palettes/

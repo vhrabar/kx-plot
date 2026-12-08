@@ -575,6 +575,45 @@ def test_evaluate_errors(call: Callable[[], np.ndarray], match: str) -> None:
         call()
 
 
+# ---------- folds ----------
+CV = kx.load("cv")
+MODELS = ["gbm", "rf", "logreg"]
+
+
+def _fold_dots(ax: Axes) -> np.ndarray:
+    """The scores folds drew, a row per fold and a column per model, as its dots hold them."""
+    dots = next(ln for ln in ax.lines if ln.get_marker() == "o")
+    return np.asarray(dots.get_xdata()).reshape(len(CV), -1)
+
+
+def test_folds_draws_a_dot_per_fold_and_a_tick_at_the_mean() -> None:
+    ax = kx.plot(CV, "folds", metric="AUC")
+    assert [t.get_text() for t in ax.get_yticklabels()] == MODELS
+    assert _fold_dots(ax) == pytest.approx(CV[MODELS].to_numpy())
+    ticks = ax.collections[0].get_segments()
+    assert [seg[0, 0] for seg in ticks] == pytest.approx(CV[MODELS].mean().to_list())
+    assert ax.get_xlabel() == "AUC"
+
+
+def test_folds_sort_puts_the_best_mean_on_top() -> None:
+    ax = kx.plot(CV[["logreg", "rf", "gbm"]], "folds-sort")
+    assert [t.get_text() for t in ax.get_yticklabels()] == MODELS
+    loss = kx.plot({"a": [0.4, 0.5], "b": [0.2, 0.3]}, "folds-sort", metric="log loss")
+    assert [t.get_text() for t in loss.get_yticklabels()] == ["b", "a"]
+
+
+def test_folds_paired_joins_each_fold_across_the_models() -> None:
+    ax = kx.plot(CV, "folds-paired")
+    lines = [ln for ln in ax.lines if ln.get_label().startswith("fold")]
+    assert [ln.get_label() for ln in lines] == [f"fold {k}" for k in range(1, 6)]
+    assert lines[2].get_xdata().tolist() == CV.loc[2, MODELS].to_list()
+
+
+def test_folds_needs_every_model_on_every_fold() -> None:
+    with pytest.raises(ValueError, match=r"\['rf'\] miss some"):
+        kx.plot(CV.assign(rf=CV.rf.where(CV.fold < 5)), "folds")
+
+
 # ---------- metrics ----------
 _I = np.arange(200)
 SCORE = np.round(((_I * 7919) % 200) / 200, 1)            # 11 distinct values, so many tied scores
@@ -710,6 +749,7 @@ _HISTORY = pd.DataFrame({"epoch": [1, 2, 3], "loss": [1.0, 0.5, 0.3], "val_loss"
 PARITY = {
     "roc 2-D score": lambda f: kx.plot(f(_LABELS), f(_CLASSES), "roc"),
     "loss history": lambda f: kx.plot(f(_HISTORY), "loss-best"),
+    "folds": lambda f: kx.plot(f(CV), "folds-paired-ann"),
     "evaluate multiclass": lambda f: kx.evaluate(f(_LABELS), f(_CLASSES)),
     "evaluate regression": lambda f: kx.evaluate(f(_REGRESSION["y"]), f(_REGRESSION["pred"])),
 }
