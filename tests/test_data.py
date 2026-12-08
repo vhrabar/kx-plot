@@ -72,6 +72,23 @@ def test_ml_datasets_shapes_and_story() -> None:
     assert c.train_1.iloc[-1] < c.train_1.iloc[0]
 
 
+def test_cv_has_a_fold_hard_for_every_model() -> None:
+    cv = kx.load("cv")
+    assert list(cv.columns) == ["fold", "gbm", "rf", "logreg"]
+    assert (cv[["gbm", "rf", "logreg"]].idxmin() == 2).all()
+    assert cv.gbm.mean() - cv.logreg.mean() < cv.gbm.std()
+    assert (cv.gbm > cv.logreg).all()
+
+
+def test_shap_values_are_centred_per_feature() -> None:
+    d = kx.load("shap")
+    assert d["values"].shape == d["data"].shape == (500, len(d["features"]))
+    assert np.allclose(d["values"].mean(axis=0), 0, atol=1e-3)
+    strength = dict(zip(d["features"], np.abs(d["values"]).mean(axis=0), strict=True))
+    assert max(strength, key=strength.get) == "tenure"
+    assert min(strength, key=strength.get) == "hour"
+
+
 def test_load_unknown() -> None:
     with pytest.raises(ValueError, match="unknown dataset"):
         kx.load("nope")

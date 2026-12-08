@@ -1,12 +1,12 @@
 [project]
 name = "kx-plot"
-version = "0.8.0"
+version = "0.9.0"
 description = "One-line matplotlib plots, themes and model-evaluation charts for notebooks and scripts, Kaggle-friendly"
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE", "kx/styles/palettes/LICENCES.md", "kx/styles/cmaps/LICENCES.md"]
 authors = [{ name = "Vedran Hrabar", email = "vedran.hrabar@outlook.com" }]
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 keywords = ["matplotlib", "plotting", "visualization", "themes", "kaggle", "jupyter", "data-science",
             "machine-learning", "model-evaluation", "roc-curve", "confusion-matrix"]
 classifiers = [
@@ -19,7 +19,6 @@ classifiers = [
     "Operating System :: OS Independent",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3 :: Only",
-    "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
@@ -31,7 +30,7 @@ classifiers = [
 dependencies = [
     "matplotlib>=3.7",
     "narwhals>=2.9",
-    "numpy>=1.23",
+    "numpy>=1.23.2",
     "pandas>=1.5",
 ]
 
@@ -79,7 +78,7 @@ testpaths = ["tests"]
 
 [tool.ruff]
 line-length = 120
-target-version = "py310"
+target-version = "py311"
 extend-exclude = ["*.ipynb"]
 
 [tool.ruff.lint]

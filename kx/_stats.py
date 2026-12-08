@@ -1,7 +1,9 @@
 """
-Statistics for the interval, significance, association and clustering kinds, in numpy with no scipy needed
+Statistics for the interval, significance, association, clustering and time-series kinds, in numpy with no scipy
+needed
 """
 import math
+from statistics import NormalDist
 
 import numpy as np
 import pandas as pd
@@ -247,3 +249,46 @@ def leaves(z: ArrayLike) -> list[int]:
             a, b = z[node - n, :2].astype(int)
             stack += [b, a]
     return order
+
+
+def acf(values: ArrayLike, lags: int) -> np.ndarray:
+    """The autocorrelation at lags 0..lags: Σ (v_t - mean)(v_t+k - mean) / Σ (v_t - mean)², every lag divided by
+    the same n as statsmodels does (the biased estimator, which keeps the sequence positive definite). One dot
+    product per lag, so a long series costs n · lags, not n²."""
+    v = np.asarray(values, dtype=float).ravel()
+    d = v - v.mean()
+    total = d @ d
+    if total == 0:
+        raise ValueError("the autocorrelation of a constant series is undefined (it has no variance)")
+    return np.array([d[:len(d) - k] @ d[k:] for k in range(lags + 1)]) / total
+
+
+def pacf(values: ArrayLike, lags: int) -> np.ndarray:
+    """The partial autocorrelation at lags 0..lags: at lag k, how much v_t follows v_t-k once lags 1..k-1 are
+    accounted for. Durbin-Levinson on the acf, which is statsmodels' pacf(method='ywm')."""
+    r = acf(values, lags)
+    out, phi = np.ones(lags + 1), np.zeros(0)
+    for k in range(1, lags + 1):
+        last = (r[k] - phi @ r[k - 1:0:-1]) / (1 - phi @ r[1:k])
+        phi = np.r_[phi - last * phi[::-1], last]
+        out[k] = last
+    return out
+
+
+def bartlett(r: ArrayLike, n: int) -> np.ndarray:
+    """The half-width of the 95% band around 0 at lags 1..len(r) - 1, for the autocorrelation r (from lag 0) of
+    n values: 1.96 · √((1 + 2 Σ_j<k r_j²) / n), Bartlett's formula. It widens with the lag, as statsmodels'
+    plot_acf draws it."""
+    r = np.asarray(r, dtype=float)
+    return NormalDist().inv_cdf(0.975) * np.sqrt((1 + 2 * np.r_[0, np.cumsum(r[1:-1] ** 2)]) / n)
+
+
+def wilson(k: ArrayLike, n: ArrayLike, z: float = NormalDist().inv_cdf(0.975)) -> tuple[np.ndarray, np.ndarray]:
+    """The Wilson score 95% interval of k successes in n trials, element-wise: unlike p +/- z·sqrt(p(1-p)/n) it stays
+    inside 0..1 and is not zero-width at 0 or n successes. n = 0 gives NaN."""
+    k, n = np.asarray(k, dtype=float), np.asarray(n, dtype=float)
+    with np.errstate(invalid="ignore", divide="ignore"):
+        p = k / n
+        middle = (p + z * z / (2 * n)) / (1 + z * z / n)
+        half = z * np.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / (1 + z * z / n)
+    return middle - half, middle + half

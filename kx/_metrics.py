@@ -8,11 +8,17 @@ import pandas as pd
 from numpy.typing import ArrayLike
 
 
-def binary(y: ArrayLike) -> np.ndarray:
-    """y as a 0/1 int array: 1/True is positive, else the later of two labels in sorted order."""
+def binary(y: ArrayLike, pos: Any = None) -> np.ndarray:
+    """y as a 0/1 int array: pos is positive, the rest negative. Without pos, 1/True is positive, else the later of
+    two labels in sorted order."""
     v = np.asarray(y).ravel()
     if pd.isna(v).any():
         raise ValueError("y_true has missing values; drop those rows first")
+    if pos is not None:
+        hit = v.astype(object) == pos
+        if not hit.any():
+            raise ValueError(f"pos={pos!r} is not a label of y_true; its labels are {classes(v)}")
+        return hit.astype(int)
     if v.dtype == bool:
         return v.astype(int)
     found = sorted(pd.unique(v), key=lambda c: (str(type(c)), c))
@@ -72,16 +78,17 @@ def pr_curve(y: ArrayLike, s: ArrayLike) -> tuple[np.ndarray, np.ndarray, np.nda
     return np.r_[1, tps / (tps + fps)], np.r_[0, tps / pos], np.r_[np.inf, thr]
 
 
-def roc_auc(y_true: ArrayLike, score: ArrayLike) -> float:
-    """Area under the ROC curve, by trapezoids: 1 is a perfect ranking, 0.5 a random one."""
-    fpr, tpr, _ = roc_curve(y_true, score)
+def roc_auc(y_true: ArrayLike, score: ArrayLike, pos: Any = None) -> float:
+    """Area under the ROC curve, by trapezoids: 1 is a perfect ranking, 0.5 a random one. pos= names the positive
+    label; without it 1/True is positive, else the later of two labels in sorted order."""
+    fpr, tpr, _ = roc_curve(binary(y_true, pos), score)
     return float(np.sum(np.diff(fpr) * (tpr[1:] + tpr[:-1]) / 2))
 
 
-def pr_ap(y_true: ArrayLike, score: ArrayLike) -> float:
+def pr_ap(y_true: ArrayLike, score: ArrayLike, pos: Any = None) -> float:
     """Average precision: the step sum Σ (Rₙ - Rₙ₋₁) Pₙ over thresholds, as scikit-learn computes it.
-    Trapezoids would overstate it."""
-    precision, recall, _ = pr_curve(y_true, score)
+    Trapezoids would overstate it. pos= names the positive label, as in roc_auc."""
+    precision, recall, _ = pr_curve(binary(y_true, pos), score)
     return float(np.sum(np.diff(recall) * precision[1:]))
 
 

@@ -9,6 +9,12 @@ Plotting
 .. autofunction:: kx.plot
 .. autofunction:: kx.grid
 .. autofunction:: kx.save
+.. autofunction:: kx.overview
+
+.. image:: _static/kinds/overview.png
+   :alt: kx.overview(passengers, target='survived')
+   :width: 100%
+
 .. autofunction:: kx.evaluate
 .. autofunction:: kx.embed
 .. autofunction:: kx.cramers

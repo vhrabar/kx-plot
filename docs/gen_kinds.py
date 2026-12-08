@@ -29,6 +29,7 @@ PAGES = {
     "kx.kinds.basic": ("basic", "Basic"),
     "kx.kinds.dist": ("dist", "Distributions"),
     "kx.kinds.table": ("table", "Tables"),
+    "kx.kinds.time": ("time", "Time series"),
     "kx.kinds.ml": ("ml", "Machine learning"),
     "kx.kinds.image": ("image", "Images"),
 }
@@ -44,7 +45,7 @@ def record() -> dict[str, tuple[tuple, dict, str]]:
     real = kx.plot
 
     def recorder(*args, **kw):                  # noqa: ANN002, ANN003, ANN202
-        spec = kw.get("spec") or next(a for a in args if isinstance(a, str) and _is_spec(a))
+        spec = kw.get("spec") or next(a for a in reversed(args) if isinstance(a, str) and _is_spec(a))
         kind = kx.parse(spec).kind
         call = calls.get(sys._getframe(1).f_lineno)
         if kind not in seen and call is not None:
@@ -197,6 +198,14 @@ def main() -> None:
         undocumented = COMMON_FLAGS - set(re.findall(r"``(\w+)``", f.read()))
     if undocumented:
         raise SystemExit(f"docs/spec.rst: add {sorted(undocumented)} to the common flags table")
+    with open(os.path.join(DOCS, "data.rst")) as f:      # the dataset table is prose too
+        unlisted = set(kx.datasets()) - set(re.findall(r"``(\w+)``", f.read()))
+    if unlisted:
+        raise SystemExit(f"docs/data.rst: add {sorted(unlisted)} to the demo data table")
+    kx.use(THEME)
+    axs = kx.overview(kx.load("passengers"), target="survived")
+    axs[0].figure.savefig(os.path.join(img_dir, "overview.png"), bbox_inches="tight", dpi=80)
+    plt.close("all")
     missing = sorted(set(KINDS) - set(examples))
     print(f"{len(KINDS)} kinds, {len(examples)} with an example image; without: {missing}")
 

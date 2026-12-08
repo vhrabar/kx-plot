@@ -1,11 +1,12 @@
 """Machine-learning kinds, kx.evaluate and the metrics behind them."""
 from collections.abc import Callable
+from types import SimpleNamespace
 
 import matplotlib as mpl
 import numpy as np
 import pandas as pd
 import pytest
-from helpers import _dashed, _drawn, _same, _to_polars
+from helpers import PASSENGERS, _dashed, _drawn, _same, _to_polars
 from matplotlib.axes import Axes
 from matplotlib.colors import to_hex
 
@@ -575,6 +576,120 @@ def test_evaluate_errors(call: Callable[[], np.ndarray], match: str) -> None:
         call()
 
 
+# ---------- folds ----------
+CV = kx.load("cv")
+MODELS = ["gbm", "rf", "logreg"]
+
+
+def _fold_dots(ax: Axes) -> np.ndarray:
+    """The scores folds drew, a row per fold and a column per model, as its dots hold them."""
+    dots = next(ln for ln in ax.lines if ln.get_marker() == "o")
+    return np.asarray(dots.get_xdata()).reshape(len(CV), -1)
+
+
+def test_folds_draws_a_dot_per_fold_and_a_tick_at_the_mean() -> None:
+    ax = kx.plot(CV, "folds", metric="AUC")
+    assert [t.get_text() for t in ax.get_yticklabels()] == MODELS
+    assert _fold_dots(ax) == pytest.approx(CV[MODELS].to_numpy())
+    ticks = ax.collections[0].get_segments()
+    assert [seg[0, 0] for seg in ticks] == pytest.approx(CV[MODELS].mean().to_list())
+    assert ax.get_xlabel() == "AUC"
+
+
+def test_folds_sort_puts_the_best_mean_on_top() -> None:
+    ax = kx.plot(CV[["logreg", "rf", "gbm"]], "folds-sort")
+    assert [t.get_text() for t in ax.get_yticklabels()] == MODELS
+    loss = kx.plot({"a": [0.4, 0.5], "b": [0.2, 0.3]}, "folds-sort", metric="log loss")
+    assert [t.get_text() for t in loss.get_yticklabels()] == ["b", "a"]
+
+
+def test_folds_paired_joins_each_fold_across_the_models() -> None:
+    ax = kx.plot(CV, "folds-paired")
+    lines = [ln for ln in ax.lines if ln.get_label().startswith("fold")]
+    assert [ln.get_label() for ln in lines] == [f"fold {k}" for k in range(1, 6)]
+    assert lines[2].get_xdata().tolist() == CV.loc[2, MODELS].to_list()
+
+
+def test_folds_needs_every_model_on_every_fold() -> None:
+    with pytest.raises(ValueError, match=r"\['rf'\] miss some"):
+        kx.plot(CV.assign(rf=CV.rf.where(CV.fold < 5)), "folds")
+
+
+# ---------- shap ----------
+SHAP = kx.load("shap")
+SHAP_DATA = pd.DataFrame(SHAP["data"], columns=SHAP["features"])
+
+
+def _swarm_points(ax: Axes) -> list[np.ndarray]:
+    """The points of each row, top first: the scatters with points in them, one per feature here (no text)."""
+    return [c.get_offsets() for c in ax.collections if len(c.get_offsets())]
+
+
+def test_shap_rows_by_mean_abs_shap_with_points_at_their_values() -> None:
+    ax = kx.plot(SHAP["values"], SHAP_DATA, "shap")
+    order = np.argsort(-np.abs(SHAP["values"]).mean(axis=0))
+    assert [t.get_text() for t in ax.get_yticklabels()] == list(SHAP["features"][order])
+    for i, (j, points) in enumerate(zip(order, _swarm_points(ax), strict=True)):
+        assert np.array_equal(points[:, 0], SHAP["values"][:, j])
+        assert np.abs(points[:, 1] - i).max() < 0.5
+
+
+def test_shap_colours_follow_the_feature_values() -> None:
+    values, data = np.array([[1.0], [-1.0], [0.5]]), np.array([[10.0], [0.0], [5.0]])
+    ax = kx.plot(values, data, "shap")
+    shown = next(c for c in ax.collections if len(c.get_offsets()))
+    assert shown.get_array().tolist() == [1, 0, 0.5]
+    assert [t.get_text() for t in ax.figure.axes[1].get_yticklabels()] == ["low", "high"]
+
+
+def test_shap_reads_an_explanation_and_keeps_the_top() -> None:
+    explanation = SimpleNamespace(values=SHAP["values"], data=SHAP["data"], feature_names=list(SHAP["features"]))
+    ax = kx.plot(explanation, "shap", top=3)
+    assert [t.get_text() for t in ax.get_yticklabels()] == ["tenure", "income", "device"]
+    assert ax.get_ylabel() == "feature, top 3 (5 left out)"
+
+
+@pytest.mark.parametrize(("data", "match"), [
+    (np.zeros((500, 7)), r"\(500, 8\) and the feature values \(500, 7\)"),
+    (None, r"pick one class: values\[:, :, k\]"),
+])
+def test_shap_shape_errors(data: np.ndarray | None, match: str) -> None:
+    values = SHAP["values"] if data is not None else np.zeros((5, 3, 2))
+    with pytest.raises(ValueError, match=match):
+        kx.plot(values, data, "shap") if data is not None else kx.plot(values, "shap")
+
+
+# ---------- pos= ----------
+_DIED = np.where(BINARY.y == 1, "lived", "died")
+
+
+def test_pos_mirrors_the_roc_curve_and_flips_the_auc() -> None:
+    curve, = _curves(kx.plot(BINARY, "y", "gbm", "roc"))
+    mirror, = _curves(kx.plot(BINARY, "y", "gbm", "roc", pos=0))
+    assert np.array_equal(mirror.get_xdata(), curve.get_ydata())
+    assert np.array_equal(mirror.get_ydata(), curve.get_xdata())
+    assert kx.roc_auc(BINARY.y, BINARY.gbm, pos=0) == pytest.approx(1 - kx.roc_auc(BINARY.y, BINARY.gbm))
+
+
+def test_pos_names_a_text_label() -> None:
+    assert kx.pr_ap(_DIED, BINARY.gbm, pos="lived") == kx.pr_ap(_DIED, BINARY.gbm)
+    assert kx.pr_ap(_DIED, BINARY.gbm, pos="died") != kx.pr_ap(_DIED, BINARY.gbm)
+    ax = kx.plot(PASSENGERS, "sex", "survived", "target", pos=0)
+    assert ax.get_ylabel() == "rate of survived = 0"
+
+
+def test_pos_must_be_a_label() -> None:
+    with pytest.raises(ValueError, match=r"pos='dead' is not a label of y_true; its labels are \['died', 'lived'\]"):
+        kx.plot(_DIED, BINARY.gbm, "roc", pos="dead")
+
+
+def test_evaluate_passes_pos_to_each_panel() -> None:
+    axs = kx.evaluate(_DIED, BINARY.gbm, pos="died")
+    for ax, kind in zip(axs[:3], ("roc", "pr", "calib"), strict=True):
+        assert _legend(ax) == _legend(kx.plot(_DIED, BINARY.gbm, kind, pos="died"))
+    assert _legend(axs[3])[-1] == "died"
+
+
 # ---------- metrics ----------
 _I = np.arange(200)
 SCORE = np.round(((_I * 7919) % 200) / 200, 1)            # 11 distinct values, so many tied scores
@@ -710,6 +825,9 @@ _HISTORY = pd.DataFrame({"epoch": [1, 2, 3], "loss": [1.0, 0.5, 0.3], "val_loss"
 PARITY = {
     "roc 2-D score": lambda f: kx.plot(f(_LABELS), f(_CLASSES), "roc"),
     "loss history": lambda f: kx.plot(f(_HISTORY), "loss-best"),
+    "folds": lambda f: kx.plot(f(CV), "folds-paired-ann"),
+    "shap": lambda f: kx.plot(SHAP["values"], f(SHAP_DATA), "shap"),
+    "roc pos": lambda f: kx.plot(f(pd.Series(_DIED, name="y")), f(BINARY.gbm), "roc", pos="died"),
     "evaluate multiclass": lambda f: kx.evaluate(f(_LABELS), f(_CLASSES)),
     "evaluate regression": lambda f: kx.evaluate(f(_REGRESSION["y"]), f(_REGRESSION["pred"])),
 }

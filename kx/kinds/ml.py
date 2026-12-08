@@ -80,12 +80,17 @@ def _check_scores(y: ArrayLike, z: ArrayLike | None, flags: set[str]) -> None:
         raise ValueError("z is a second model's 1-D score; for multiclass pass one 2-D score as y")
 
 
-def _scored(x: ArrayLike, y: ArrayLike, z: ArrayLike | None) -> list[tuple[np.ndarray, np.ndarray, str]]:
-    """(0/1 truth, score, name) per curve: y and z for a binary task, one-vs-rest per column of a 2-D y.
-    The class of each column is its DataFrame name when y_true has it, else the sorted labels of y_true."""
+def _scored(x: ArrayLike, y: ArrayLike, z: ArrayLike | None,
+            pos: Any = None) -> list[tuple[np.ndarray, np.ndarray, str]]:
+    """(0/1 truth, score, name) per curve: y and z for a binary task, with pos the positive label, one-vs-rest per
+    column of a 2-D y. The class of each column is its DataFrame name when y_true has it, else the sorted labels
+    of y_true."""
     if not (np.ndim(y) == 2 and np.shape(y)[1] > 1):
-        return [(binary(x), np.asarray(s, dtype=float).ravel(), label(s, n)) for s, n in ((y, "y"), (z, "z"))
+        t = binary(x, pos)
+        return [(t, np.asarray(s, dtype=float).ravel(), label(s, n)) for s, n in ((y, "y"), (z, "z"))
                 if s is not None]
+    if pos is not None:
+        raise ValueError("pos= names the positive label of a binary task; a 2-D score has a column per class")
     truth = np.asarray(x, dtype=object).ravel()
     found, scores = classes(truth), np.asarray(y, dtype=float)
     cols = list(y.columns) if isinstance(y, (pd.DataFrame, nw.DataFrame)) else None
@@ -115,11 +120,13 @@ def _unit(ax: Axes, xlabel: str, ylabel: str, loc: str) -> None:
 
 
 @kind("roc", check=_check_scores)
-def roc(ax: Axes, x: ArrayLike, y: ArrayLike, z: ArrayLike | None, flags: set[str], **kw: Any) -> None:
+def roc(ax: Axes, x: ArrayLike, y: ArrayLike, z: ArrayLike | None, flags: set[str], pos: Any = None,
+        **kw: Any) -> None:
     """ROC curve: kx.plot(y_true, score, 'roc'), the true positive rate against the false positive rate as the
     threshold falls, with the AUC in the legend. z = a second model's score; a 2-D score (one column per class)
-    draws one curve per class, one-vs-rest. kw: the curves (ax.plot)."""
-    for t, s, name in _scored(x, y, z):
+    draws one curve per class, one-vs-rest. pos= names the positive label: kx.plot(y, score, 'roc', pos='died').
+    kw: the curves (ax.plot)."""
+    for t, s, name in _scored(x, y, z, pos):
         fpr, tpr, _ = roc_curve(t, s)
         ax.plot(fpr, tpr, **{"label": f"{name} (AUC {roc_auc(t, s):.2f})", **kw})
     _chance(ax, [0, 1], [0, 1])
@@ -128,12 +135,13 @@ def roc(ax: Axes, x: ArrayLike, y: ArrayLike, z: ArrayLike | None, flags: set[st
 
 
 @kind("pr", check=_check_scores)
-def pr(ax: Axes, x: ArrayLike, y: ArrayLike, z: ArrayLike | None, flags: set[str], **kw: Any) -> None:
+def pr(ax: Axes, x: ArrayLike, y: ArrayLike, z: ArrayLike | None, flags: set[str], pos: Any = None,
+       **kw: Any) -> None:
     """Precision-recall curve: kx.plot(y_true, score, 'pr'), precision against recall as the threshold falls,
     with the average precision in the legend and a dotted baseline at the positive rate, what a random model gets.
     z = a second model's score; a 2-D score (one column per class) draws one curve and baseline per class,
-    one-vs-rest. kw: the curves (ax.plot)."""
-    curves = _scored(x, y, z)
+    one-vs-rest. pos= names the positive label. kw: the curves (ax.plot)."""
+    curves = _scored(x, y, z, pos)
     shared = len(curves) == 1 or z is not None              # y and z score the same truth: one baseline
     for t, s, name in curves:
         precision, recall, _ = pr_curve(t, s)
@@ -148,12 +156,13 @@ def pr(ax: Axes, x: ArrayLike, y: ArrayLike, z: ArrayLike | None, flags: set[str
 
 @kind("calib", check=_check_scores)
 def calib(ax: Axes, x: ArrayLike, y: ArrayLike, z: ArrayLike | None, flags: set[str], bins: int = 10,
-          **kw: Any) -> None:
+          pos: Any = None, **kw: Any) -> None:
     """Reliability diagram: kx.plot(y_true, score, 'calib'), the observed positive rate against the mean score in
     bins= equal-width bins over 0..1 (10), with markers sized by the rows in each bin and the Brier score in the
     legend. On the dotted diagonal, a score of 0.7 comes true 70% of the time; empty bins are left out.
-    z = a second model's score; a 2-D score draws one line per class, one-vs-rest. kw: the lines (ax.plot)."""
-    curves = [(name, *calibration(t, s, bins), brier(t, s)) for t, s, name in _scored(x, y, z)]
+    z = a second model's score; a 2-D score draws one line per class, one-vs-rest. pos= names the positive label.
+    kw: the lines (ax.plot)."""
+    curves = [(name, *calibration(t, s, bins), brier(t, s)) for t, s, name in _scored(x, y, z, pos)]
     most = max(n.max() for _, _, _, n, _ in curves)
     for name, mean, rate, n, score in curves:
         ln, = ax.plot(mean, rate, **{"marker": "", "clip_on": False, "label": f"{name} (Brier {score:.3f})", **kw})
@@ -169,20 +178,23 @@ def _check_proba(y: ArrayLike, z: ArrayLike | None, flags: set[str]) -> None:
 
 
 @kind("proba", flags=("norm",), check=_check_proba)
-def proba(ax: Axes, x: ArrayLike, y: ArrayLike, z: None, flags: set[str], bins: int = 20, **kw: Any) -> None:
+def proba(ax: Axes, x: ArrayLike, y: ArrayLike, z: None, flags: set[str], bins: int = 20, pos: Any = None,
+          **kw: Any) -> None:
     """Score distribution per true class: kx.plot(y_true, score, 'proba'), one histogram per class on the same
     bins= equal-width bins over 0..1 (20). Where they overlap, the model confuses the classes.
     A 2-D score (one column per class) shows each row's score for its own true class.
-    norm = densities (area 1 each), for imbalanced classes. kw: ax.hist."""
+    norm = densities (area 1 each), for imbalanced classes. pos= names the positive label, drawn last as the
+    positive class is without it. kw: ax.hist."""
     if np.ndim(y) == 2 and np.shape(y)[1] > 1:
-        series = [(s[t == 1], name) for t, s, name in _scored(x, y, None)]
+        series = [(s[t == 1], name) for t, s, name in _scored(x, y, None, pos)]
         xlabel = "score of the true class"
     else:
         s, t = np.asarray(y, dtype=float).ravel(), np.asarray(x, dtype=object).ravel()
-        binary(t)                               # two classes, or a hint for multiclass
+        # two classes, or a hint for multiclass
+        positive = binary(t, pos).astype(bool)
         if len(s) != len(t):
             raise ValueError(f"y_true has {len(t)} values but the score has {len(s)}")
-        series = [(s[t == c], str(c)) for c in classes(t)]
+        series = [(s[t == c], str(c)) for c in classes(t[~positive])] + [(s[positive], str(t[positive][0]))]
         xlabel = label(y, "score")
     every = np.concatenate([v for v, _ in series])
     if not np.isfinite(every).all():
@@ -207,11 +219,11 @@ def _best(ax: Axes, at: float, text: str) -> None:
 
 
 @kind("thresh", flags=("best",), check=_check_thresh)
-def thresh(ax: Axes, x: ArrayLike, y: ArrayLike, z: None, flags: set[str], **kw: Any) -> None:
+def thresh(ax: Axes, x: ArrayLike, y: ArrayLike, z: None, flags: set[str], pos: Any = None, **kw: Any) -> None:
     """Precision, recall and F1 against the decision threshold: kx.plot(y_true, score, 'thresh').
     A row is positive when its score is at or above the threshold. best = a dashed line at the threshold with the
-    highest F1. kw: the three lines (ax.plot)."""
-    thr, precision, recall, f1 = thresholds(x, y)
+    highest F1. pos= names the positive label. kw: the three lines (ax.plot)."""
+    thr, precision, recall, f1 = thresholds(binary(x, pos), y)
     for values, name in ((precision, "precision"), (recall, "recall"), (f1, "F1")):
         ax.plot(thr, values, **{"label": name, **kw})
     if "best" in flags:
@@ -222,9 +234,10 @@ def thresh(ax: Axes, x: ArrayLike, y: ArrayLike, z: None, flags: set[str], **kw:
     ax.legend(loc="lower left")
 
 
-def _ranked(ax: Axes, x: ArrayLike, y: ArrayLike, z: ArrayLike | None, lift: bool, **kw: Any) -> None:
+def _ranked(ax: Axes, x: ArrayLike, y: ArrayLike, z: ArrayLike | None, lift: bool, pos: Any = None,
+            **kw: Any) -> None:
     """gain or lift of each model against the share of rows taken, best scores first."""
-    curves = _scored(x, y, z)
+    curves = _scored(x, y, z, pos)
     shared = len(curves) == 1 or z is not None              # y and z score the same truth: one perfect model
     for t, s, name in curves:
         taken, found = gains(t, s)
@@ -257,19 +270,23 @@ def _ranked(ax: Axes, x: ArrayLike, y: ArrayLike, z: ArrayLike | None, lift: boo
 
 
 @kind("gain", check=_check_scores)
-def gain(ax: Axes, x: ArrayLike, y: ArrayLike, z: ArrayLike | None, flags: set[str], **kw: Any) -> None:
+def gain(ax: Axes, x: ArrayLike, y: ArrayLike, z: ArrayLike | None, flags: set[str], pos: Any = None,
+         **kw: Any) -> None:
     """Cumulative gain: kx.plot(y_true, score, 'gain'), the share of positives found against the share of rows
     taken, highest scores first. The dotted diagonal is a random order, the dashed corner a perfect one.
-    z = a second model's score; a 2-D score draws one curve per class, one-vs-rest. kw: the curves (ax.plot)."""
-    _ranked(ax, x, y, z, False, **kw)
+    z = a second model's score; a 2-D score draws one curve per class, one-vs-rest. pos= names the positive label.
+    kw: the curves (ax.plot)."""
+    _ranked(ax, x, y, z, False, pos, **kw)
 
 
 @kind("lift", check=_check_scores)
-def lift(ax: Axes, x: ArrayLike, y: ArrayLike, z: ArrayLike | None, flags: set[str], **kw: Any) -> None:
+def lift(ax: Axes, x: ArrayLike, y: ArrayLike, z: ArrayLike | None, flags: set[str], pos: Any = None,
+         **kw: Any) -> None:
     """Lift: kx.plot(y_true, score, 'lift'), the gain divided by a random order's, so how many times more positives
     the top rows hold than the same share picked at random; the dotted line at 1 is random.
-    z = a second model's score; a 2-D score draws one curve per class, one-vs-rest. kw: the curves (ax.plot)."""
-    _ranked(ax, x, y, z, True, **kw)
+    z = a second model's score; a 2-D score draws one curve per class, one-vs-rest. pos= names the positive label.
+    kw: the curves (ax.plot)."""
+    _ranked(ax, x, y, z, True, pos, **kw)
 
 
 def _check_pva(y: ArrayLike, z: ArrayLike | None, flags: set[str]) -> None:
@@ -315,13 +332,17 @@ def resid(ax: Axes, x: ArrayLike, y: ArrayLike, z: ArrayLike | None, flags: set[
     ax.set_ylabel("residual (actual - predicted)")
 
 
+def _check_top(top: object) -> None:
+    if isinstance(top, bool) or not isinstance(top, (int, np.integer)) or top < 1:
+        raise ValueError(f"top= is how many features to keep, a whole number from 1; got {top!r}")
+
+
 @kind("imp", value_axis="x")
 def imp(ax: Axes, x: ArrayLike, y: ArrayLike, z: ArrayLike | None, flags: set[str], top: int = 20,
         **kw: Any) -> None:
     """Feature importance: kx.plot(df, 'feature', 'importance', 'std', 'imp'), bars lying down with the largest on
     top and z as error bars. top= keeps the largest (20); the y label says how many were left out. kw: ax.barh."""
-    if isinstance(top, bool) or not isinstance(top, (int, np.integer)) or top < 1:
-        raise ValueError(f"top= is how many features to keep, a whole number from 1; got {top!r}")
+    _check_top(top)
     names = np.asarray(x, dtype=object).ravel()
     values = np.asarray(y, dtype=float).ravel()
     spread = None if z is None else np.asarray(z, dtype=float).ravel()
@@ -369,6 +390,142 @@ def loss(ax: Axes, x: Any, y: None, z: None, flags: set[str], **kw: Any) -> None
     ax.set_xlabel("epoch")
     ax.set_ylabel(metric.removeprefix("val_"))
     ax.legend()
+
+
+LOW = ("loss", "error")
+
+
+@kind("folds", flags=("sort", "ann", "paired"), table=True, value_axis="x")
+def folds(ax: Axes, x: Any, y: None, z: None, flags: set[str], metric: str = "score", **kw: Any) -> None:
+    """Cross-validation scores: kx.plot(scores, 'folds'), a table with a column per model and a row per fold, or
+    a dict of arrays as cross_val_score gives them: kx.plot({'gbm': s1, 'rf': s2}, 'folds'). A 'fold' column names
+    the folds and is not a model. A row per model, top to bottom, a dot per fold and a tick at the mean.
+    metric= names the scores (the x label): higher is better unless it says loss or error.
+    sort = the best mean on top, ann = the mean ± std at the right of each row, paired = a faint line joining each
+    fold across the models, so a fold that is hard for every model shows as one line apart. kw: the dots (ax.plot)."""
+    x = wrap(x)
+    models = [c for c in x.columns if c != "fold"]
+    text = [str(c) for c in models if not x.get_column(c).dtype.is_numeric()]
+    if not models or text:
+        raise ValueError(f"kind 'folds' takes a column of scores per model; {text or 'there is none'} "
+                         "is not numbers")
+    scores = np.column_stack([x.get_column(c).cast(nw.Float64).to_numpy() for c in models])
+    if np.isnan(scores).any():
+        gaps = [str(c) for c, col in zip(models, scores.T, strict=True) if np.isnan(col).any()]
+        raise ValueError(f"kind 'folds' compares models on the same folds, and {gaps} miss some")
+    names = x.get_column("fold").to_list() if "fold" in x.columns else list(range(1, len(x) + 1))
+    mean, std = scores.mean(axis=0), scores.std(axis=0)
+    order = np.arange(len(models))
+    if "sort" in flags:
+        low = any(w in metric.lower() for w in LOW)
+        order = np.argsort(mean if low else -mean, kind="stable")
+    scores, mean, std = scores[:, order], mean[order], std[order]
+    # each fold a little above or below the row, the same in every row, so a fold's dots line up across models
+    rows = np.arange(len(order)) + np.linspace(-0.15, 0.15, len(names))[:, None]
+    ink = plt.rcParams["text.color"]
+    if "paired" in flags:
+        for k, name in enumerate(names):
+            ax.plot(scores[k], rows[k], color=ink, alpha=0.3, linewidth=1, zorder=1, label=f"fold {name}")
+    ax.plot(scores.ravel(), rows.ravel(), **{"linestyle": "", "marker": "o", "color": "C0", "zorder": 2, **kw})
+    ax.vlines(mean, np.arange(len(order)) - 0.3, np.arange(len(order)) + 0.3, color=ink, linewidth=2, zorder=3)
+    if "ann" in flags:
+        for i, (m, sd) in enumerate(zip(mean, std, strict=True)):
+            ax.annotate(f"{m:.3g} ± {sd:.2g}", (1, i), xycoords=("axes fraction", "data"), xytext=(4, 0),
+                        textcoords="offset points", va="center", annotation_clip=False)
+    ax.set_yticks(range(len(order)), [str(models[i]) for i in order])
+    ax.set_ylim(len(order) - 0.5, -0.5)
+    ax.set_xlabel(metric)
+
+
+def _check_shap(y: Any, z: Any, flags: set[str]) -> None:
+    if z is not None:
+        raise ValueError("kind 'shap' takes the SHAP values and the feature values (or an Explanation); no z")
+
+
+def _explained(x: Any, y: Any) -> tuple[np.ndarray, Any, list[str] | None]:
+    """(values, data, names) from a shap.Explanation, read by its attributes so shap need not be imported, or
+    from the arrays as given."""
+    if not isinstance(x, np.ndarray) and hasattr(x, "values") and hasattr(x, "feature_names"):
+        if y is not None:
+            raise ValueError("kind 'shap' reads the feature values from the Explanation; give no y")
+        names = None if x.feature_names is None else [str(n) for n in x.feature_names]
+        return np.asarray(x.values, dtype=float), wrap(x.data), names
+    return np.asarray(x, dtype=float), y, None
+
+
+def _feature_values(data: Any, shape: tuple[int, ...]) -> tuple[np.ndarray, list[str] | None]:
+    """data as a float matrix of shape (text columns as NaN) and its column names, if it has any."""
+    if isinstance(data, nw.DataFrame):
+        cols = [data.get_column(c) for c in data.columns]
+        matrix = np.column_stack([c.cast(nw.Float64).to_numpy() if c.dtype.is_numeric()
+                                  else np.full(len(c), np.nan) for c in cols]) if cols else np.empty((len(data), 0))
+        names = [str(c) for c in data.columns]
+    else:
+        matrix, names = np.asarray(data, dtype=float), None
+    if matrix.shape != shape:
+        raise ValueError(f"the SHAP values are {shape} and the feature values {matrix.shape}: one SHAP value per "
+                         "feature value, so the shapes must match")
+    return matrix, names
+
+
+def _swarm(v: np.ndarray, bins: int = 100) -> np.ndarray:
+    """An offset up or down per point: v binned along x, the points of a bin stacked out from the middle
+    (0, 1, -1, 2, -2, ...), scaled so the busiest bin fills the row (±0.4)."""
+    lo, hi = v.min(), v.max()
+    at = np.zeros(len(v), dtype=int) if hi == lo else np.round((v - lo) / (hi - lo) * bins).astype(int)
+    order = np.argsort(at, kind="stable")
+    # the rank of each point within its bin
+    k = np.arange(len(v)) - np.searchsorted(at[order], at[order])
+    off = np.empty(len(v))
+    off[order] = np.where(k % 2, (k + 1) // 2, -(k // 2))
+    top = np.abs(off).max()
+    return off * 0.4 / top if top else off
+
+
+@kind("shap", flags=("nocb",), needs_y=False, check=_check_shap, value_axis="x")
+def shap(ax: Axes, x: Any, y: Any, z: None, flags: set[str], top: int = 20, **kw: Any) -> None:
+    """SHAP summary (beeswarm): kx.plot(values, data, 'shap') with the SHAP values and the feature values, both
+    (samples, features), or kx.plot(explanation, 'shap') for a shap.Explanation. A row per feature, the largest
+    mean |SHAP| on top, a point per sample at its SHAP value, piled up and down where samples crowd. The colour is
+    the feature value, from its 5th to its 95th percentile on the theme's colormap (text columns grey); without
+    data the points are one colour. Names come from data's columns, .feature_names, or f0, f1, ...
+    top= keeps the largest (20); the y label says how many were left out. nocb = no colorbar. kw: ax.scatter."""
+    _check_top(top)
+    values, data, names = _explained(x, y)
+    if values.ndim == 3:
+        raise ValueError(f"the SHAP values are 3-D {values.shape}, one slice per class; pick one class: "
+                         "values[:, :, k]")
+    if values.ndim != 2:
+        raise ValueError(f"the SHAP values need a row per sample and a column per feature, got shape {values.shape}")
+    matrix, columns = (None, None) if data is None else _feature_values(data, values.shape)
+    names = columns or names or [f"f{j}" for j in range(values.shape[1])]
+    order = np.argsort(-np.abs(values).mean(axis=0), kind="stable")[:top]
+    cmap = plt.get_cmap(plt.rcParams["image.cmap"])
+    for i, j in enumerate(order):
+        v = values[:, j]
+        rows = i + _swarm(v)
+        if matrix is None:
+            ax.scatter(v, rows, **{"s": 8, "color": "C0", "linewidths": 0, **kw})
+            continue
+        f = matrix[:, j]
+        known = ~np.isnan(f)
+        lo, hi = np.percentile(f[known], [5, 95]) if known.any() else (0, 0)
+        if hi == lo and known.any():
+            lo, hi = f[known].min(), f[known].max()
+        scaled = np.clip((f - lo) / (hi - lo), 0, 1) if hi > lo else np.full(len(f), 0.5)
+        ax.scatter(v[~known], rows[~known], s=8, color="0.6", linewidths=0)
+        ax.scatter(v[known], rows[known], **{"s": 8, "c": scaled[known], "cmap": cmap, "vmin": 0, "vmax": 1,
+                                             "linewidths": 0, **kw})
+    ax.axvline(0, color=plt.rcParams["text.color"], linewidth=1, alpha=0.6, zorder=0)
+    ax.set_yticks(range(len(order)), [names[j] for j in order])
+    ax.set_ylim(len(order) - 0.5, -0.5)
+    left = values.shape[1] - len(order)
+    ax.set_ylabel("feature" + (f", top {top} ({left} left out)" if left else ""))
+    ax.set_xlabel("SHAP value")
+    if matrix is not None:
+        bar = colorbar(ax, mpl.cm.ScalarMappable(mpl.colors.Normalize(0, 1), cmap), "feature value", flags)
+        if bar is not None:
+            bar.set_ticks([0, 1], labels=["low", "high"])
 
 
 def _folds(a: ArrayLike, n: int, name: str) -> tuple[np.ndarray, np.ndarray | None]:

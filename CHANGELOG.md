@@ -6,6 +6,29 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 
+### Added
+
+- **Plot kind** `acf`: the autocorrelation of a series at lags 1 to `lags=`, in Bartlett's 95% band;
+  `kx.plot(dates, values, 'acf')` sorts by date first. `partial` for the partial autocorrelation.
+- **Plot kind** `season`: one line per year across the months, at each month's mean; `week` for the weekdays,
+  `sum` for totals; `mk`, `endlab`.
+- **Plot kind** `calendar`: a heat map of days, a panel per year with a column per week, missing days grey;
+  `sum`, `nocb`, `sym`, `logc`.
+- **Plot kind** `target`: the target rate per bin of a feature, with the rows per bin; `ann`, `sort`.
+- **Plot kind** `joint`: a scatter with a histogram of x and of y on its margins, split by a categorical z.
+- `kx.overview(df, target=None)`: a first look at a table in one figure, a panel per column.
+- **Plot kind** `folds`: cross-validation scores, a dot per fold and a tick at the mean per model; `sort`, `ann`,
+  `paired`. **Dataset** `cv`.
+- **Plot kind** `shap`: the SHAP beeswarm summary from values and data or a `shap.Explanation`, without
+  importing shap; `top=`, `nocb`. **Dataset** `shap`.
+- **`pos=`** names the positive label for `roc`, `pr`, `calib`, `proba`, `thresh`, `gain`, `lift`, `target`,
+  `kx.roc_auc`, `kx.pr_ap` and `kx.evaluate`: `kx.plot(y, score, 'roc', pos='died')`.
+
+### Removed
+
+- Python 3.10 support: it reached end of life in October 2026. kx needs Python 3.11 or newer, and numpy 1.23.2 or
+  newer, the first numpy with Python 3.11 wheels.
+
 ## [0.8.0] - 2026-11-26
 
 ### Added

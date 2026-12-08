@@ -4,21 +4,24 @@ kx: tiny matplotlib helper.
 Token grammar for kx.plot(spec):   kind-theme-flag-flag-...
   kind  : line | step | area | band | scatter | bar | barh | lollipop | hist | kde | ridge | ecdf | box | violin
           | strip | errbar | qq | heat | crosstab | count | missing | nullmap | hexbin | pie | donut | radar | parallel
-          | pair | cluster | mosaic | treemap | sunburst
+          | pair | cluster | mosaic | treemap | sunburst | target | joint
           | cm | roc | pr | calib | proba | thresh | gain | lift | pva | resid | imp | loss
-          | lcurve | vcurve | elbow | embed
+          | lcurve | vcurve | elbow | embed | folds | shap
           | imgrid | meanimg | colorhist | imhist | segmask | saliency | miscls
+          | acf | season | calendar
   theme : any file name in styles/
   flags : grid | leg | legout | tight | rot | wrap | logx | logy | logxy | symlogy | zero | eq | pct | si | facet
           and per kind: stack norm cum (bars, area, hist), date mk endlab (lines), sort ann (bars, count, lollipop),
           ci (line, step, bar, barh),
           stack norm (count),
           mean median ann (distributions), sig (box, violin, errbar), ann sd (errbar),
-          nocb sym logc (scatter, heat, hexbin, cluster), corr ann (heat, cluster),
-          norm ann nocb logc (crosstab), ann all (missing), sort (nullmap), diag (scatter, hexbin),
-          fit (scatter), norm ann nocb (cm), norm (proba), best (thresh, loss, elbow),
-          nocb sym logc (resid), ann sort (pie, donut), ann (mosaic, treemap, sunburst), raw (radar), mean (parallel),
-          std (meanimg), hsv map (colorhist), hsv (imhist), ann nocb sym logc (embed).
+          nocb sym logc (scatter, heat, hexbin, cluster, joint), corr ann (heat, cluster),
+          norm ann nocb logc (crosstab), ann all (missing), sort (nullmap), diag (scatter, hexbin, joint),
+          fit (scatter, joint), norm ann nocb (cm), norm (proba), best (thresh, loss, elbow),
+          nocb sym logc (resid), ann sort (pie, donut, target), ann (mosaic, treemap, sunburst), raw (radar),
+          mean (parallel), std (meanimg), hsv map (colorhist), hsv (imhist), ann nocb sym logc (embed), partial (acf),
+          week sum mk endlab (season), sum nocb sym logc (calendar), sort ann paired (folds),
+          nocb (shap).
           kx.grammar(kind) lists them.
 by=    : group labels for x, one series per group (kde, ridge, ecdf, box, violin, strip, errbar, qq, count);
          for radar, parallel and pair a column of the table: kx.plot(df, 'radar', by='class')
@@ -28,8 +31,11 @@ facet= : with the flag facet, one panel per value of a column, on shared axes an
          kx.plot(df, 'pclass', 'port', 'crosstab-facet', facet='sex')
 data   : a dataframe of any library narwhals reads (pandas, polars, pyarrow, ...) and column names, or arrays;
          kx.typing names the types: DataFrame, Series, Column.
-table  : heat, cluster, missing, nullmap, loss, radar, parallel, pair take a whole DataFrame or 2-D array:
+time   : acf takes values in time order, or dates and values: kx.plot(df, 'date', 'temp', 'acf');
+         season and calendar take dates and values: kx.plot(df, 'date', 'temp', 'calendar')
+table  : heat, cluster, missing, nullmap, loss, folds, radar, parallel, pair take a whole DataFrame or 2-D array:
          kx.plot(df, 'heat-corr'); a dict or a Keras History works too: kx.plot(model.fit(...), 'loss')
+shap   : SHAP values and feature values, or a shap.Explanation: kx.plot(explanation, 'shap')
 
 Palettes (kx.use(theme, palette="okabe")): any file name in styles/palettes/
 Colormaps (kx.use(theme, cmap="magma")):  kx.cmaps()
@@ -41,7 +47,10 @@ kx.datasets() lists them.
 kx.missing(df): the share of missing values per column, the same as kx.plot(df, 'missing-ann').
 kx.grid(5): a figure of 5 panels as a flat array of axes, for kx.plot(..., ax=).
 kx.roc_auc(y_true, score) and kx.pr_ap(y_true, score): area under the ROC curve and average precision, in numpy.
+kx.overview(df, target='survived'): a first look at a table: missing values, correlations, a panel per column.
 kx.evaluate(y_true, score): a model report, the panels picked from the data (binary, multiclass or regression).
+pos=   : the positive label for the binary kinds (roc, pr, calib, proba, thresh, gain, lift, target), kx.roc_auc,
+         kx.pr_ap and kx.evaluate: kx.plot(y, score, 'roc', pos='died'); else 1/True, else the later label.
 kx.embed(df, by='label'): the rows in 2-D (PCA; method='tsne' or 'umap' with pip install 'kx-plot[embed]').
 kx.cramers(df): how strongly each pair of categorical columns goes together (Cramér's V), as a heat map.
 kx.grammar("area") and kx.source("area") explain one kind; kx.parse(spec) shows how a spec is read.
@@ -64,6 +73,7 @@ from ._embed import embed
 from ._evaluate import evaluate
 from ._grid import grid
 from ._metrics import pr_ap, roc_auc
+from ._overview import overview
 from ._plot import plot
 from ._save import save
 from ._spec import COMMON_FLAGS, KINDS, Spec, all_flags, parse
@@ -83,8 +93,8 @@ from ._theme import (
 from .typing import DataFrame
 
 __all__ = ["BREWER_CMAPS", "BUILTIN_CMAPS", "VENDORED_CMAPS", "Spec", "__version__", "cmaps", "context", "cramers",
-           "datasets", "embed", "evaluate", "grammar", "grid", "load", "missing", "palette", "palettes", "parse",
-           "plot", "pr_ap", "register", "roc_auc", "save", "show", "source", "styles", "typing", "use"]
+           "datasets", "embed", "evaluate", "grammar", "grid", "load", "missing", "overview", "palette", "palettes",
+           "parse", "plot", "pr_ap", "register", "roc_auc", "save", "show", "source", "styles", "typing", "use"]
 
 
 def _version() -> str:

@@ -2,6 +2,7 @@
 import os
 import subprocess
 import sys
+import tomllib
 
 DOCS = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(DOCS)
@@ -11,11 +12,6 @@ sys.path.insert(0, os.path.join(DOCS, "_ext"))
 from sphinx.util.inspect import TypeAliasForwardRef  # noqa: E402
 
 import kx  # noqa: E402
-
-try:
-    import tomllib
-except ModuleNotFoundError:  # Python 3.10
-    import tomli as tomllib
 
 with open(os.path.join(ROOT, "pyproject.toml"), "rb") as _f:
     _pyproject = tomllib.load(_f)["project"]

@@ -1,4 +1,5 @@
-"""Table and 2-D kinds: heat, crosstab, missing, nullmap, hexbin, pair, cluster, mosaic, treemap, sunburst."""
+"""Table and 2-D kinds: heat, crosstab, missing, nullmap, hexbin, pair, cluster, mosaic, treemap, sunburst,
+target, joint."""
 from collections.abc import Callable
 
 import matplotlib as mpl
@@ -567,6 +568,81 @@ def test_tree_errors(call: Callable[[], Axes], match: str) -> None:
         call()
 
 
+# ---------- target ----------
+
+def _target(ax: Axes) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """The rates target drew (its dots), their intervals (the error bars) and the rows per bin (the twin's bars)."""
+    dots = next(ln for ln in ax.lines if ln.get_marker() == "o")
+    bars = np.array([seg[:, 1] for seg in ax.collections[0].get_segments()])
+    counts = next(a for a in ax.figure.axes if a is not ax)
+    return np.asarray(dots.get_ydata()), bars, np.array([b.get_height() for b in counts.patches])
+
+
+def test_target_draws_the_rate_its_interval_and_the_rows_per_bin() -> None:
+    ax = kx.plot(PASSENGERS, "port", "survived", "target")
+    rate, bars, rows = _target(ax)
+    groups = PASSENGERS.groupby(PASSENGERS.port.fillna("NaN"), sort=False)["survived"]
+    names = [t.get_text() for t in ax.get_xticklabels()]
+    assert names[-1] == "NaN"
+    assert rate == pytest.approx(groups.mean()[names].to_numpy())
+    assert rows.tolist() == groups.size()[names].tolist()
+    lo, hi = kx._stats.wilson(groups.sum()[names], groups.size()[names])
+    assert bars == pytest.approx(np.column_stack([lo, hi]))
+    overall = next(ln for ln in ax.lines if ln.get_linestyle() == "--")
+    assert overall.get_ydata()[0] == pytest.approx(PASSENGERS.survived.mean())
+
+
+def test_target_cuts_a_numeric_x_at_its_quantiles() -> None:
+    ax = kx.plot(PASSENGERS, "age", "survived", "target")
+    rate, _, rows = _target(ax)
+    edges = np.quantile(PASSENGERS.age.dropna(), np.linspace(0, 1, 11))
+    assert [t.get_text() for t in ax.get_xticklabels()] == [f"{e:.3g}" for e in edges] + ["NaN"]
+    assert rows[:-1].sum() == PASSENGERS.age.notna().sum()
+    assert rows[:-1].max() - rows[:-1].min() <= 3
+    assert rows[-1] == PASSENGERS.age.isna().sum()
+    assert rate[-1] == pytest.approx(PASSENGERS.survived[PASSENGERS.age.isna()].mean())
+
+
+def test_target_takes_the_mean_of_a_numeric_y() -> None:
+    ax = kx.plot(PASSENGERS, "sex", "fare", "target")
+    rate, bars, _ = _target(ax)
+    assert rate == pytest.approx(PASSENGERS.groupby("sex")["fare"].mean().to_numpy())
+    assert ((bars[:, 0] < rate) & (rate < bars[:, 1])).all()
+    assert ax.get_ylabel() == "mean fare"
+
+
+def test_target_sorts_categories_only() -> None:
+    with pytest.raises(ValueError, match="the bins of a numeric x keep their order"):
+        kx.plot(PASSENGERS, "age", "survived", "target-sort")
+
+
+# ---------- joint ----------
+
+def test_joint_draws_the_scatter_and_a_histogram_on_each_margin() -> None:
+    main, top, right = kx.plot(PASSENGERS, "age", "fare", "joint")
+    assert len(main.collections[0].get_offsets()) == len(PASSENGERS)
+    assert top.get_xlim() == main.get_xlim()
+    assert right.get_ylim() == main.get_ylim()
+    assert sum(b.get_height() for b in top.patches) == PASSENGERS.age.notna().sum()
+    assert sum(b.get_width() for b in right.patches) == len(PASSENGERS)
+    assert (main.get_xlabel(), main.get_ylabel()) == ("age", "fare")
+
+
+def test_joint_splits_the_margins_by_a_categorical_z() -> None:
+    main, top, right = kx.plot(PASSENGERS, "age", "fare", "sex", spec="joint")
+    colours = [to_hex(c.get_facecolor()[0]) for c in main.collections]
+    assert [to_hex(p.get_edgecolor()) for p in top.patches] == colours
+    assert len(right.patches) == 2
+
+
+def test_joint_fills_a_grid_cell_with_the_scatter_flags() -> None:
+    cells = kx.grid(2)
+    main, top, _ = kx.plot(PASSENGERS, "age", "fare", "joint-fit-diag", ax=cells[1], title="age and fare")
+    assert len(main.lines) == 2
+    assert top.get_title() == "age and fare"
+    assert len(main.figure.axes) == 4
+
+
 # ---------- pandas and polars draw the same ----------
 _rng = np.random.default_rng(2)
 TABLE = pd.DataFrame({
@@ -597,6 +673,8 @@ PARITY = {
     "treemap enum": lambda f: kx.plot(f(TABLE), "size", "g", "treemap"),
     "sunburst": lambda f: kx.plot(f(PASSENGERS), "pclass", "sex", "sunburst"),
     "cramers": lambda f: kx.cramers(f(PASSENGERS)),
+    "target": lambda f: kx.plot(f(PASSENGERS), "age", "survived", "target-ann"),
+    "joint": lambda f: kx.plot(f(PASSENGERS), "age", "fare", "sex", spec="joint"),
 }
 
 
