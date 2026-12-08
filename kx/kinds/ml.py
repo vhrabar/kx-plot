@@ -80,12 +80,17 @@ def _check_scores(y: ArrayLike, z: ArrayLike | None, flags: set[str]) -> None:
         raise ValueError("z is a second model's 1-D score; for multiclass pass one 2-D score as y")
 
 
-def _scored(x: ArrayLike, y: ArrayLike, z: ArrayLike | None) -> list[tuple[np.ndarray, np.ndarray, str]]:
-    """(0/1 truth, score, name) per curve: y and z for a binary task, one-vs-rest per column of a 2-D y.
-    The class of each column is its DataFrame name when y_true has it, else the sorted labels of y_true."""
+def _scored(x: ArrayLike, y: ArrayLike, z: ArrayLike | None,
+            pos: Any = None) -> list[tuple[np.ndarray, np.ndarray, str]]:
+    """(0/1 truth, score, name) per curve: y and z for a binary task, with pos the positive label, one-vs-rest per
+    column of a 2-D y. The class of each column is its DataFrame name when y_true has it, else the sorted labels
+    of y_true."""
     if not (np.ndim(y) == 2 and np.shape(y)[1] > 1):
-        return [(binary(x), np.asarray(s, dtype=float).ravel(), label(s, n)) for s, n in ((y, "y"), (z, "z"))
+        t = binary(x, pos)
+        return [(t, np.asarray(s, dtype=float).ravel(), label(s, n)) for s, n in ((y, "y"), (z, "z"))
                 if s is not None]
+    if pos is not None:
+        raise ValueError("pos= names the positive label of a binary task; a 2-D score has a column per class")
     truth = np.asarray(x, dtype=object).ravel()
     found, scores = classes(truth), np.asarray(y, dtype=float)
     cols = list(y.columns) if isinstance(y, (pd.DataFrame, nw.DataFrame)) else None
@@ -115,11 +120,13 @@ def _unit(ax: Axes, xlabel: str, ylabel: str, loc: str) -> None:
 
 
 @kind("roc", check=_check_scores)
-def roc(ax: Axes, x: ArrayLike, y: ArrayLike, z: ArrayLike | None, flags: set[str], **kw: Any) -> None:
+def roc(ax: Axes, x: ArrayLike, y: ArrayLike, z: ArrayLike | None, flags: set[str], pos: Any = None,
+        **kw: Any) -> None:
     """ROC curve: kx.plot(y_true, score, 'roc'), the true positive rate against the false positive rate as the
     threshold falls, with the AUC in the legend. z = a second model's score; a 2-D score (one column per class)
-    draws one curve per class, one-vs-rest. kw: the curves (ax.plot)."""
-    for t, s, name in _scored(x, y, z):
+    draws one curve per class, one-vs-rest. pos= names the positive label: kx.plot(y, score, 'roc', pos='died').
+    kw: the curves (ax.plot)."""
+    for t, s, name in _scored(x, y, z, pos):
         fpr, tpr, _ = roc_curve(t, s)
         ax.plot(fpr, tpr, **{"label": f"{name} (AUC {roc_auc(t, s):.2f})", **kw})
     _chance(ax, [0, 1], [0, 1])
@@ -128,12 +135,13 @@ def roc(ax: Axes, x: ArrayLike, y: ArrayLike, z: ArrayLike | None, flags: set[st
 
 
 @kind("pr", check=_check_scores)
-def pr(ax: Axes, x: ArrayLike, y: ArrayLike, z: ArrayLike | None, flags: set[str], **kw: Any) -> None:
+def pr(ax: Axes, x: ArrayLike, y: ArrayLike, z: ArrayLike | None, flags: set[str], pos: Any = None,
+       **kw: Any) -> None:
     """Precision-recall curve: kx.plot(y_true, score, 'pr'), precision against recall as the threshold falls,
     with the average precision in the legend and a dotted baseline at the positive rate, what a random model gets.
     z = a second model's score; a 2-D score (one column per class) draws one curve and baseline per class,
-    one-vs-rest. kw: the curves (ax.plot)."""
-    curves = _scored(x, y, z)
+    one-vs-rest. pos= names the positive label. kw: the curves (ax.plot)."""
+    curves = _scored(x, y, z, pos)
     shared = len(curves) == 1 or z is not None              # y and z score the same truth: one baseline
     for t, s, name in curves:
         precision, recall, _ = pr_curve(t, s)
@@ -148,12 +156,13 @@ def pr(ax: Axes, x: ArrayLike, y: ArrayLike, z: ArrayLike | None, flags: set[str
 
 @kind("calib", check=_check_scores)
 def calib(ax: Axes, x: ArrayLike, y: ArrayLike, z: ArrayLike | None, flags: set[str], bins: int = 10,
-          **kw: Any) -> None:
+          pos: Any = None, **kw: Any) -> None:
     """Reliability diagram: kx.plot(y_true, score, 'calib'), the observed positive rate against the mean score in
     bins= equal-width bins over 0..1 (10), with markers sized by the rows in each bin and the Brier score in the
     legend. On the dotted diagonal, a score of 0.7 comes true 70% of the time; empty bins are left out.
-    z = a second model's score; a 2-D score draws one line per class, one-vs-rest. kw: the lines (ax.plot)."""
-    curves = [(name, *calibration(t, s, bins), brier(t, s)) for t, s, name in _scored(x, y, z)]
+    z = a second model's score; a 2-D score draws one line per class, one-vs-rest. pos= names the positive label.
+    kw: the lines (ax.plot)."""
+    curves = [(name, *calibration(t, s, bins), brier(t, s)) for t, s, name in _scored(x, y, z, pos)]
     most = max(n.max() for _, _, _, n, _ in curves)
     for name, mean, rate, n, score in curves:
         ln, = ax.plot(mean, rate, **{"marker": "", "clip_on": False, "label": f"{name} (Brier {score:.3f})", **kw})
@@ -169,20 +178,23 @@ def _check_proba(y: ArrayLike, z: ArrayLike | None, flags: set[str]) -> None:
 
 
 @kind("proba", flags=("norm",), check=_check_proba)
-def proba(ax: Axes, x: ArrayLike, y: ArrayLike, z: None, flags: set[str], bins: int = 20, **kw: Any) -> None:
+def proba(ax: Axes, x: ArrayLike, y: ArrayLike, z: None, flags: set[str], bins: int = 20, pos: Any = None,
+          **kw: Any) -> None:
     """Score distribution per true class: kx.plot(y_true, score, 'proba'), one histogram per class on the same
     bins= equal-width bins over 0..1 (20). Where they overlap, the model confuses the classes.
     A 2-D score (one column per class) shows each row's score for its own true class.
-    norm = densities (area 1 each), for imbalanced classes. kw: ax.hist."""
+    norm = densities (area 1 each), for imbalanced classes. pos= names the positive label, drawn last as the
+    positive class is without it. kw: ax.hist."""
     if np.ndim(y) == 2 and np.shape(y)[1] > 1:
-        series = [(s[t == 1], name) for t, s, name in _scored(x, y, None)]
+        series = [(s[t == 1], name) for t, s, name in _scored(x, y, None, pos)]
         xlabel = "score of the true class"
     else:
         s, t = np.asarray(y, dtype=float).ravel(), np.asarray(x, dtype=object).ravel()
-        binary(t)                               # two classes, or a hint for multiclass
+        # two classes, or a hint for multiclass
+        positive = binary(t, pos).astype(bool)
         if len(s) != len(t):
             raise ValueError(f"y_true has {len(t)} values but the score has {len(s)}")
-        series = [(s[t == c], str(c)) for c in classes(t)]
+        series = [(s[t == c], str(c)) for c in classes(t[~positive])] + [(s[positive], str(t[positive][0]))]
         xlabel = label(y, "score")
     every = np.concatenate([v for v, _ in series])
     if not np.isfinite(every).all():
@@ -207,11 +219,11 @@ def _best(ax: Axes, at: float, text: str) -> None:
 
 
 @kind("thresh", flags=("best",), check=_check_thresh)
-def thresh(ax: Axes, x: ArrayLike, y: ArrayLike, z: None, flags: set[str], **kw: Any) -> None:
+def thresh(ax: Axes, x: ArrayLike, y: ArrayLike, z: None, flags: set[str], pos: Any = None, **kw: Any) -> None:
     """Precision, recall and F1 against the decision threshold: kx.plot(y_true, score, 'thresh').
     A row is positive when its score is at or above the threshold. best = a dashed line at the threshold with the
-    highest F1. kw: the three lines (ax.plot)."""
-    thr, precision, recall, f1 = thresholds(x, y)
+    highest F1. pos= names the positive label. kw: the three lines (ax.plot)."""
+    thr, precision, recall, f1 = thresholds(binary(x, pos), y)
     for values, name in ((precision, "precision"), (recall, "recall"), (f1, "F1")):
         ax.plot(thr, values, **{"label": name, **kw})
     if "best" in flags:
@@ -222,9 +234,10 @@ def thresh(ax: Axes, x: ArrayLike, y: ArrayLike, z: None, flags: set[str], **kw:
     ax.legend(loc="lower left")
 
 
-def _ranked(ax: Axes, x: ArrayLike, y: ArrayLike, z: ArrayLike | None, lift: bool, **kw: Any) -> None:
+def _ranked(ax: Axes, x: ArrayLike, y: ArrayLike, z: ArrayLike | None, lift: bool, pos: Any = None,
+            **kw: Any) -> None:
     """gain or lift of each model against the share of rows taken, best scores first."""
-    curves = _scored(x, y, z)
+    curves = _scored(x, y, z, pos)
     shared = len(curves) == 1 or z is not None              # y and z score the same truth: one perfect model
     for t, s, name in curves:
         taken, found = gains(t, s)
@@ -257,19 +270,23 @@ def _ranked(ax: Axes, x: ArrayLike, y: ArrayLike, z: ArrayLike | None, lift: boo
 
 
 @kind("gain", check=_check_scores)
-def gain(ax: Axes, x: ArrayLike, y: ArrayLike, z: ArrayLike | None, flags: set[str], **kw: Any) -> None:
+def gain(ax: Axes, x: ArrayLike, y: ArrayLike, z: ArrayLike | None, flags: set[str], pos: Any = None,
+         **kw: Any) -> None:
     """Cumulative gain: kx.plot(y_true, score, 'gain'), the share of positives found against the share of rows
     taken, highest scores first. The dotted diagonal is a random order, the dashed corner a perfect one.
-    z = a second model's score; a 2-D score draws one curve per class, one-vs-rest. kw: the curves (ax.plot)."""
-    _ranked(ax, x, y, z, False, **kw)
+    z = a second model's score; a 2-D score draws one curve per class, one-vs-rest. pos= names the positive label.
+    kw: the curves (ax.plot)."""
+    _ranked(ax, x, y, z, False, pos, **kw)
 
 
 @kind("lift", check=_check_scores)
-def lift(ax: Axes, x: ArrayLike, y: ArrayLike, z: ArrayLike | None, flags: set[str], **kw: Any) -> None:
+def lift(ax: Axes, x: ArrayLike, y: ArrayLike, z: ArrayLike | None, flags: set[str], pos: Any = None,
+         **kw: Any) -> None:
     """Lift: kx.plot(y_true, score, 'lift'), the gain divided by a random order's, so how many times more positives
     the top rows hold than the same share picked at random; the dotted line at 1 is random.
-    z = a second model's score; a 2-D score draws one curve per class, one-vs-rest. kw: the curves (ax.plot)."""
-    _ranked(ax, x, y, z, True, **kw)
+    z = a second model's score; a 2-D score draws one curve per class, one-vs-rest. pos= names the positive label.
+    kw: the curves (ax.plot)."""
+    _ranked(ax, x, y, z, True, pos, **kw)
 
 
 def _check_pva(y: ArrayLike, z: ArrayLike | None, flags: set[str]) -> None:

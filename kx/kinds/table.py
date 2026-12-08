@@ -610,18 +610,19 @@ def _bins(x: ArrayLike, bins: int) -> tuple[list[str], list[np.ndarray], np.ndar
     return names, masks, None, numeric
 
 
-def _outcome(y: ArrayLike) -> tuple[np.ndarray, np.ndarray, Any]:
-    """The target as floats, which rows have one, and its positive label: y with two labels as 0/1 (1/True is
-    positive, else the later label in sorted order, as the binary metrics read it), numbers as they are with None."""
+def _outcome(y: ArrayLike, pos: Any = None) -> tuple[np.ndarray, np.ndarray, Any]:
+    """The target as floats, which rows have one, and its positive label: y with two labels, or any y with pos, as
+    0/1 (pos is positive, else 1/True, else the later label in sorted order, as the binary metrics read it), numbers
+    as they are with None."""
     s = column(y)
     values = s.to_numpy()
     has = ~np.asarray(pd.isna(values), dtype=bool)
     labels = pd.unique(values[has])
-    if s.dtype == nw.Boolean or len(labels) <= 2:
+    if s.dtype == nw.Boolean or len(labels) <= 2 or pos is not None:
         if len(labels) < 2:
             raise ValueError(f"target needs two outcomes in y, and y has {len(labels)}")
         t = np.zeros(len(values))
-        t[has] = binary(values[has])
+        t[has] = binary(values[has], pos)
         return t, has, values[has][t[has] == 1][0]
     if not s.dtype.is_numeric():
         raise ValueError(f"target needs y with two labels or numbers, and y has {len(labels)} labels")
@@ -635,21 +636,22 @@ def _check_target(y: ArrayLike, z: ArrayLike | None, flags: set[str]) -> None:
 
 @kind("target", flags=("ann", "sort"), check=_check_target)
 def target(ax: Axes, x: ArrayLike, y: ArrayLike, z: None, flags: set[str], bins: int = 10, n_boot: int = 1000,
-           seed: int = 0, **kw: Any) -> None:
+           seed: int = 0, pos: Any = None, **kw: Any) -> None:
     """How a target (y) changes across a feature (x): the share of positives in each bin of x as a dot with its
     Wilson 95% interval, and a dashed line at the overall share. Light bars behind, on the right axis, count the
     rows in each bin, so a wild rate from a few rows reads as a few rows. kx.plot(df, 'age', 'survived', 'target').
     A numeric x with more values than bins= (10) is cut at its quantiles, about as many rows a bin, and those dots
     are joined; any other x has a bin per value. Missing x is a last 'NaN' bin; rows with no y are left out.
-    y with two labels: 1/True is positive, else the later label in sorted order. Numeric y with more values: the
-    mean in each bin with a bootstrap 95% interval (n_boot=, 1000; seed=, 0).
+    y with two labels: pos= is positive, else 1/True, else the later label in sorted order; with pos= any y is
+    pos or not. Numeric y with more values: the mean in each bin with a bootstrap 95% interval (n_boot=, 1000;
+    seed=, 0).
     ann = the rate over each dot, sort = the bins by rate, highest first (a categorical x only). kw: ax.errorbar."""
     if np.size(x) != np.size(y):
         raise ValueError(f"x has {np.size(x)} values but y has {np.size(y)}")
     names, masks, edges, numeric = _bins(x, bins)
     if "sort" in flags and numeric:
         raise ValueError("flag 'sort' orders categories by their rate; the bins of a numeric x keep their order")
-    t, has, positive = _outcome(y)
+    t, has, positive = _outcome(y, pos)
     rows = [m & has for m in masks]
     n = np.array([r.sum() for r in rows])
     with np.errstate(invalid="ignore", divide="ignore"):

@@ -6,7 +6,7 @@ import matplotlib as mpl
 import numpy as np
 import pandas as pd
 import pytest
-from helpers import _dashed, _drawn, _same, _to_polars
+from helpers import PASSENGERS, _dashed, _drawn, _same, _to_polars
 from matplotlib.axes import Axes
 from matplotlib.colors import to_hex
 
@@ -659,6 +659,37 @@ def test_shap_shape_errors(data: np.ndarray | None, match: str) -> None:
         kx.plot(values, data, "shap") if data is not None else kx.plot(values, "shap")
 
 
+# ---------- pos= ----------
+_DIED = np.where(BINARY.y == 1, "lived", "died")
+
+
+def test_pos_mirrors_the_roc_curve_and_flips_the_auc() -> None:
+    curve, = _curves(kx.plot(BINARY, "y", "gbm", "roc"))
+    mirror, = _curves(kx.plot(BINARY, "y", "gbm", "roc", pos=0))
+    assert np.array_equal(mirror.get_xdata(), curve.get_ydata())
+    assert np.array_equal(mirror.get_ydata(), curve.get_xdata())
+    assert kx.roc_auc(BINARY.y, BINARY.gbm, pos=0) == pytest.approx(1 - kx.roc_auc(BINARY.y, BINARY.gbm))
+
+
+def test_pos_names_a_text_label() -> None:
+    assert kx.pr_ap(_DIED, BINARY.gbm, pos="lived") == kx.pr_ap(_DIED, BINARY.gbm)
+    assert kx.pr_ap(_DIED, BINARY.gbm, pos="died") != kx.pr_ap(_DIED, BINARY.gbm)
+    ax = kx.plot(PASSENGERS, "sex", "survived", "target", pos=0)
+    assert ax.get_ylabel() == "rate of survived = 0"
+
+
+def test_pos_must_be_a_label() -> None:
+    with pytest.raises(ValueError, match=r"pos='dead' is not a label of y_true; its labels are \['died', 'lived'\]"):
+        kx.plot(_DIED, BINARY.gbm, "roc", pos="dead")
+
+
+def test_evaluate_passes_pos_to_each_panel() -> None:
+    axs = kx.evaluate(_DIED, BINARY.gbm, pos="died")
+    for ax, kind in zip(axs[:3], ("roc", "pr", "calib"), strict=True):
+        assert _legend(ax) == _legend(kx.plot(_DIED, BINARY.gbm, kind, pos="died"))
+    assert _legend(axs[3])[-1] == "died"
+
+
 # ---------- metrics ----------
 _I = np.arange(200)
 SCORE = np.round(((_I * 7919) % 200) / 200, 1)            # 11 distinct values, so many tied scores
@@ -796,6 +827,7 @@ PARITY = {
     "loss history": lambda f: kx.plot(f(_HISTORY), "loss-best"),
     "folds": lambda f: kx.plot(f(CV), "folds-paired-ann"),
     "shap": lambda f: kx.plot(SHAP["values"], f(SHAP_DATA), "shap"),
+    "roc pos": lambda f: kx.plot(f(pd.Series(_DIED, name="y")), f(BINARY.gbm), "roc", pos="died"),
     "evaluate multiclass": lambda f: kx.evaluate(f(_LABELS), f(_CLASSES)),
     "evaluate regression": lambda f: kx.evaluate(f(_REGRESSION["y"]), f(_REGRESSION["pred"])),
 }

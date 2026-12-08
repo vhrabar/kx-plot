@@ -21,7 +21,7 @@ from .typing import Column, DataFrame
 LABELS = 10                                     # a numeric y with more distinct values than this is a regression
 
 
-def evaluate(y: Column, *scores: Column | DataFrame, spec: str = "", **kw: Any) -> np.ndarray:
+def evaluate(y: Column, *scores: Column | DataFrame, spec: str = "", pos: Any = None, **kw: Any) -> np.ndarray:
     """A model report in one figure: kx.evaluate(y_true, score) or kx.evaluate(y_true, gbm, logreg).
     The task comes from the data:
 
@@ -30,6 +30,7 @@ def evaluate(y: Column, *scores: Column | DataFrame, spec: str = "", **kw: Any) 
     - numeric y, many values: pva, resid, and a hist of the residuals
 
     spec= adds a theme and flags to every panel: kx.evaluate(y, score, spec='dark-grid').
+    pos= names the positive label of a binary task: kx.evaluate(survived, score, pos='died').
     Other keywords go to kx.grid (figsize=...). Returns the flat array of axes; the figure is axs[0].figure."""
     if not scores:
         raise TypeError("kx.evaluate needs y_true and at least one score: kx.evaluate(y_true, score)")
@@ -40,6 +41,8 @@ def evaluate(y: Column, *scores: Column | DataFrame, spec: str = "", **kw: Any) 
                          f"got {len(scores)}")
     if task == "binary" and len(scores) > 2:
         raise ValueError(f"the panels compare at most 2 models; got {len(scores)}. Call kx.evaluate once per pair")
+    if task != "binary" and pos is not None:
+        raise ValueError(f"pos= names the positive label of a binary task; this is a {task} report")
     named = [s if name(s) is not None or np.ndim(s) == 2
              else pd.Series(np.asarray(s).ravel(), name="score" if len(scores) == 1 else f"score {i + 1}")
              for i, s in enumerate(scores)]
@@ -49,7 +52,8 @@ def evaluate(y: Column, *scores: Column | DataFrame, spec: str = "", **kw: Any) 
         panels = PANELS[task](y, named)
         axs = grid(len(panels), cols=2 if len(panels) == 4 else 3, **kw)
         for ax, (title, args, kind) in zip(axs, panels, strict=True):
-            plot(*args, spec="-".join([kind, *([spec] if spec else [])]), ax=ax, title=title)
+            plot(*args, spec="-".join([kind, *([spec] if spec else [])]), ax=ax, title=title,
+                 **({"pos": pos} if pos is not None else {}))
         if task == "regression":
             axs[2].set_xlabel("residual (actual - predicted)")
     return axs

@@ -49,6 +49,8 @@ kx.grid(5): a figure of 5 panels as a flat array of axes, for kx.plot(..., ax=).
 kx.roc_auc(y_true, score) and kx.pr_ap(y_true, score): area under the ROC curve and average precision, in numpy.
 kx.overview(df, target='survived'): a first look at a table: missing values, correlations, a panel per column.
 kx.evaluate(y_true, score): a model report, the panels picked from the data (binary, multiclass or regression).
+pos=   : the positive label for the binary kinds (roc, pr, calib, proba, thresh, gain, lift, target), kx.roc_auc,
+         kx.pr_ap and kx.evaluate: kx.plot(y, score, 'roc', pos='died'); else 1/True, else the later label.
 kx.embed(df, by='label'): the rows in 2-D (PCA; method='tsne' or 'umap' with pip install 'kx-plot[embed]').
 kx.cramers(df): how strongly each pair of categorical columns goes together (Cramér's V), as a heat map.
 kx.grammar("area") and kx.source("area") explain one kind; kx.parse(spec) shows how a spec is read.

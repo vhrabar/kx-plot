@@ -21,6 +21,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
   `paired`. **Dataset** `cv`.
 - **Plot kind** `shap`: the SHAP beeswarm summary from values and data or a `shap.Explanation`, without
   importing shap; `top=`, `nocb`. **Dataset** `shap`.
+- **`pos=`** names the positive label for `roc`, `pr`, `calib`, `proba`, `thresh`, `gain`, `lift`, `target`,
+  `kx.roc_auc`, `kx.pr_ap` and `kx.evaluate`: `kx.plot(y, score, 'roc', pos='died')`.
 
 ### Removed
 
