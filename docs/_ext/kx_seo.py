@@ -229,8 +229,12 @@ def _jsonld(app: Sphinx, docname: str) -> str:
 
 def html_page_context(app: Sphinx, pagename: str, templatename: str, context: dict[str, Any],
                       doctree: nodes.document | None) -> None:
+    version = os.environ.get("READTHEDOCS_VERSION")
+    context["kx_noindex"] = version is not None and version != app.config.kx_seo_indexed_version
     if pagename not in app.env.found_docs or pagename in SKIP:
         return
+    if pagename == app.config.root_doc and context.get("pageurl"):
+        context["pageurl"] = _base(app)
     context["kx_jsonld"] = _jsonld(app, pagename)
     context["kx_description"] = _description(app, pagename, 160)
 
@@ -242,6 +246,7 @@ def setup(app: Sphinx) -> ExtensionMetadata:
     app.add_config_value("kx_seo_keywords", [], "html")
     app.add_config_value("kx_seo_author_url", "", "html")
     app.add_config_value("kx_seo_links", {}, "html")
+    app.add_config_value("kx_seo_indexed_version", "latest", "html")
     app.connect("html-page-context", html_page_context)
     app.connect("build-finished", build_finished)
     return {"version": "1.0", "parallel_read_safe": True, "parallel_write_safe": True}

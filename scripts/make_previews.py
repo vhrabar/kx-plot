@@ -29,7 +29,7 @@ def render(theme: str, out_dir: str) -> str:
     month = date.dt.strftime("%b")              # each month's days of a year: a line with a 95% band
     years = [daily.temp.where(date.dt.year == y).rename(str(y)) for y in (2025, 2026)]
     kx.use(theme)
-    a = iter(axs := kx.grid(33, cols=7))
+    a = iter(axs := kx.grid(35, cols=7))
     fig = axs[0].figure
     kx.plot(waves.x, waves.y, waves.z, "line-leg", title="line", ax=next(a))
     kx.plot(monthly.month, monthly.y2025, monthly.y2026, "step-leg", title="step", ax=next(a))
@@ -50,6 +50,8 @@ def render(theme: str, out_dir: str) -> str:
     kx.plot(*samples, spec="violin", title="violin", ax=next(a))
     kx.plot(*samples, spec="strip", title="strip", ax=next(a))
     kx.plot(*samples, spec="qq", title="qq", ax=next(a))
+    kx.plot(daily, "date", "temp", "acf", title="acf", ax=next(a))
+    kx.plot(daily, "date", "sales", "season-sum", title="season-sum", ax=next(a))
     kx.plot(cloud, "heat-corr-ann", title="heat-corr", ax=next(a))
     kx.plot(passengers, "pclass", "port", "crosstab-ann", title="crosstab", ax=next(a))
     kx.plot(passengers, "pclass", spec="count-leg", by="survived", title="count", ax=next(a))
@@ -74,15 +76,16 @@ def render(theme: str, out_dir: str) -> str:
 
 def render_ml(theme: str, out_dir: str) -> str:
     """Draw one panel per machine-learning kind in `theme`, 5 per row, and save it as PNG."""
-    binary, multi, reg, history, imp, curves = (kx.load(n) for n in ("binary", "multiclass", "regression", "history",
-                                                                     "importance", "curves"))
+    binary, multi, reg, history, imp, curves, cv = (kx.load(n) for n in ("binary", "multiclass", "regression",
+                                                                         "history", "importance", "curves", "cv"))
+    passengers, shap = kx.load("passengers"), kx.load("shap")
     rng = np.random.default_rng(0)
     gamma = np.logspace(-3, 2, 10)              # vcurve: a hyperparameter where validation peaks in the middle
     t = np.log10(gamma)[:, None]
     noise = rng.normal(0, 0.01, (10, 5))
     ks = np.arange(1, 11)                       # elbow: inertia and silhouette for k clusters
     kx.use(theme)
-    a = iter(axs := kx.grid(16, cols=4))
+    a = iter(axs := kx.grid(19, cols=4))
     fig = axs[0].figure
     kx.plot(multi, "y", "pred", "cm-norm-ann", title="cm", ax=next(a))
     kx.plot(binary, "y", "gbm", "logreg", "roc", title="roc", ax=next(a))
@@ -96,6 +99,9 @@ def render_ml(theme: str, out_dir: str) -> str:
     kx.plot(reg, "actual", "predicted", "x", "resid", title="resid", ax=next(a))
     kx.plot(imp, "feature", "importance", "std", "imp", title="imp", ax=next(a))
     kx.plot(history, "loss-best", title="loss", ax=next(a))
+    kx.plot(cv, "folds-paired", metric="AUC", title="folds", ax=next(a))
+    kx.plot(shap["values"], pd.DataFrame(shap["data"], columns=shap["features"]), "shap", title="shap", ax=next(a))
+    kx.plot(passengers, "age", "survived", "target-ann", title="target", ax=next(a))
     kx.plot(curves["size"], curves.filter(like="train_"), curves.filter(like="val_"), "lcurve", title="lcurve",
             ax=next(a))
     kx.plot(gamma, 0.98 - 0.35 / (1 + np.exp(2 * (t + 1))) + noise, 0.83 - 0.03 * (t - 0.5) ** 2 + 2 * noise,
@@ -119,15 +125,17 @@ def _cells(cols: int, rows: int, scale: float = 1.5) -> tuple[float, float]:
 
 def render_panels(theme: str, out_dir: str) -> str:
     """The kinds that draw several panels, one per cell, in `theme`, and save it as PNG."""
-    passengers, embedding = kx.load("passengers"), kx.load("embedding")
+    passengers, embedding, daily = kx.load("passengers"), kx.load("embedding"), kx.load("daily")
     kx.use(theme)
-    a = iter(axs := kx.grid(4, cols=2, figsize=_cells(2, 2)))
+    a = iter(axs := kx.grid(6, cols=2, figsize=_cells(2, 3)))
     fig = axs[0].figure
     kx.plot(embedding, "pair", by="label", cols=["x", "y", "size"], title="pair", ax=next(a))
     kx.plot(embedding.select_dtypes("number"), "cluster-corr", title="cluster-corr", ax=next(a))
     kx.plot(passengers, "pclass", "port", "crosstab-facet-ann", facet="sex", title="crosstab-facet", ax=next(a))
     kx.plot(passengers, "fare", spec="violin-sig-facet", by="pclass", facet="sex", title="violin-sig-facet",
             ax=next(a))
+    kx.plot(passengers, "age", "fare", "sex", "joint", title="joint", ax=next(a))
+    kx.plot(daily, "date", "temp", "calendar", title="calendar", ax=next(a))
     fig.suptitle(f"{theme}: panels")
     path = os.path.join(out_dir, f"{theme}-panels.png")
     fig.savefig(path, bbox_inches="tight")

@@ -58,14 +58,17 @@ kx.plot(df.value, spec='box', by=df.group)         # one box per group (also rid
 |-------|-----------------------------------------------------------------------------------------------|
 | kind  | `line` `step` `area` `band` `scatter` `bar` `barh` `lollipop` `hist` `kde` `ridge` `ecdf`     |
 |       | `box` `violin` `strip` `errbar` `qq` `count` `crosstab` `hexbin` `heat` `missing` `nullmap`   |
-|       | `pie` `donut` `radar` `parallel` `pair` `cluster` `mosaic` `treemap` `sunburst`               |
+|       | `pie` `donut` `radar` `parallel` `pair` `cluster` `mosaic` `treemap` `sunburst` `target`      |
+|       | `joint`                                                                                       |
+|       | Time series: `acf` `season` `calendar`                                                        |
 |       | ML: `cm` `roc` `pr` `calib` `proba` `thresh` `gain` `lift` `pva` `resid` `imp` `loss`         |
-|       | `lcurve` `vcurve` `elbow` `embed`                                                             |
+|       | `lcurve` `vcurve` `elbow` `embed` `folds` `shap`                                              |
 |       | Images: `imgrid` `meanimg` `colorhist` `imhist` `segmask` `saliency` `miscls`                 |
 | theme | `dark` `light` `minimal` `colorblind` `paper` `science` `talk` `poster` `thesis`              |
 | flags | `grid` `leg` `legout` `tight` `rot` `wrap` `logx` `logy` `logxy` `symlogy` `zero` `eq` `pct`  |
 |       | `si` `facet`; per kind: `stack` `norm` `cum` `date` `mk` `endlab` `ci` `sort` `ann` `mean`    |
-|       | `median` `sd` `nocb` `sym` `logc` `corr` `all` `diag` `fit` `best` `raw` `sig`                |
+|       | `median` `sd` `nocb` `sym` `logc` `corr` `all` `diag` `fit` `best` `raw` `sig` `partial`      |
+|       | `week` `sum` `paired`                                                                         |
 
 `stack` works with `area`, `bar`, `barh` and `hist`. `norm` is a 100% stack for `area` and a
 density (area 1) for `hist`. `cum` makes `hist` cumulative; `hist-norm-cum` is the CDF.
@@ -108,6 +111,19 @@ with every category in every panel, shared axes, and one colour scale and colorb
 Unknown tokens raise an error instead of being guessed, with the closest valid tokens as a hint.
 Everything is inspectable: `kx.grammar()`, `kx.grammar('area')`, `kx.parse('leg-scatter')`, `kx.show('dark')`,
 `kx.source('scatter')`.
+
+### A first look
+
+```python
+kx.overview(df)                                    # missing values, correlations and a panel per column
+kx.overview(df, target='survived')                 # each column against the target instead
+kx.plot(df, 'age', 'survived', 'target-ann')       # the share of survivors per age bin, with a 95% interval
+kx.plot(df, 'age', 'fare', 'sex', 'joint')         # a scatter with a histogram on each margin
+```
+
+`kx.overview` titles the figure with the rows and the columns of each type, and names the columns it skipped
+(constant, ids and free text, dates, past `top=` 12). `target` bins a numeric x at its quantiles; a numeric y
+with many values is drawn as its mean per bin.
 
 ### Tables
 
@@ -156,6 +172,17 @@ kx.plot(d['images'], d['labels'], d['proba'], 'miscls')  # the mistakes, the mos
 
 ![image kinds](https://vhrabar.github.io/kx-plot/previews/dark-img.png)
 
+### Time series
+
+The time-series kinds read dates themselves: a date column, or text such as `'2026-03-01'`. `kx.load('daily')`
+is two years of daily `temp` and `sales`.
+
+```python
+kx.plot(df, 'date', 'temp', 'acf')                 # autocorrelation by lag, with a 95% band; -partial
+kx.plot(df, 'date', 'sales', 'season-sum')         # one line per year across the months; -week for weekdays
+kx.plot(df, 'date', 'temp', 'calendar')            # a heat map of the days, a panel per year
+```
+
 ### Embeddings
 
 ```python
@@ -168,8 +195,8 @@ kx.plot(xy, labels, 'embed-ann')                   # coordinates you already hav
 
 ### Machine learning
 
-`kx.load('binary')`, `'multiclass'`, `'regression'`, `'history'`, `'importance'` and `'curves'` are demo data for
-these kinds. Metrics are computed in numpy: no scikit-learn needed.
+`kx.load('binary')`, `'multiclass'`, `'regression'`, `'history'`, `'importance'`, `'curves'`, `'cv'` and `'shap'`
+are demo data for these kinds. Metrics are computed in numpy: no scikit-learn needed.
 
 ```python
 kx.plot(y_true, score, 'roc')                      # ROC curve, AUC in the legend
@@ -186,12 +213,15 @@ kx.plot(df, 'feature', 'importance', 'std', 'imp') # feature importance with err
 kx.plot(model.fit(...), 'loss-best')               # training curves from a Keras History, dict or DataFrame
 kx.plot(sizes, train_scores, val_scores, 'lcurve') # scikit-learn's learning_curve output; also 'vcurve'
 kx.plot(ks, inertia, silhouette, 'elbow-best')     # choosing k, the knee marked
+kx.plot(cv_scores, 'folds-paired')                 # a dot per fold and model, the same fold joined across models
+kx.plot(explanation, 'shap')                       # SHAP beeswarm from a shap.Explanation, or values and data
+kx.plot(y_true, score, 'roc', pos='died')          # pos= names the positive label
 kx.roc_auc(y_true, score), kx.pr_ap(y_true, score) # the metrics as numbers
 kx.evaluate(y_true, gbm, logreg)                   # a report: the panels picked from the data
 ```
 
 The truth comes first, then the predictions. Binary labels are 0/1 or bool, with `1`/`True` the positive class;
-with two other labels the later one in sorted order is positive. For multiclass, pass a 2-D score with one column
+with two other labels the later one in sorted order is positive, and `pos=` names another. For multiclass, pass a 2-D score with one column
 per class: the class names are the DataFrame's columns, or else the sorted labels of `y_true`. `roc`, `pr`, `calib`,
 `gain` and `lift` draw their legend without `leg`, because the metric in it is the point of the plot.
 
