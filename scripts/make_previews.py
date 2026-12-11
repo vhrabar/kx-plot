@@ -20,7 +20,7 @@ import kx  # noqa: E402
 
 
 def render(theme: str, out_dir: str) -> str:
-    """Draw one panel per kind in `theme`, 7 per row, and save it as PNG."""
+    """Draw one panel per kind in `theme`, 6 per row, and save it as PNG."""
     waves, cloud, monthly, dists, passengers, daily = (kx.load(n) for n in ("waves", "cloud", "monthly", "dists",
                                                                             "passengers", "daily"))
     spread = (0.1 + waves.x / 40).rename("std")
@@ -29,7 +29,7 @@ def render(theme: str, out_dir: str) -> str:
     month = date.dt.strftime("%b")              # each month's days of a year: a line with a 95% band
     years = [daily.temp.where(date.dt.year == y).rename(str(y)) for y in (2025, 2026)]
     kx.use(theme)
-    a = iter(axs := kx.grid(35, cols=7))
+    a = iter(axs := kx.grid(36, cols=6))
     fig = axs[0].figure
     kx.plot(waves.x, waves.y, waves.z, "line-leg", title="line", ax=next(a))
     kx.plot(monthly.month, monthly.y2025, monthly.y2026, "step-leg", title="step", ax=next(a))
@@ -60,6 +60,7 @@ def render(theme: str, out_dir: str) -> str:
     kx.plot(cloud.x, cloud.y, "hexbin", title="hexbin", gridsize=12, ax=next(a))
     kx.plot(passengers, "port", spec="pie-ann", title="pie", ax=next(a))
     kx.plot(passengers, "pclass", spec="donut-ann", title="donut", ax=next(a))
+    kx.plot(passengers, "port", spec="waffle-ann", title="waffle", ax=next(a))
     profile = passengers[["age", "fare", "pclass", "survived", "sex"]]
     kx.plot(profile, "radar", by="sex", title="radar", ax=next(a))
     kx.plot(profile, "parallel-mean", by="sex", title="parallel", ax=next(a))
@@ -69,8 +70,7 @@ def render(theme: str, out_dir: str) -> str:
     kx.cramers(passengers, cluster=True, title="kx.cramers", ax=next(a))
     fig.suptitle(theme)
     path = os.path.join(out_dir, f"{theme}.png")
-    fig.savefig(path, bbox_inches="tight")
-    plt.close(fig)
+    _save(fig, path)
     return path
 
 
@@ -111,8 +111,7 @@ def render_ml(theme: str, out_dir: str) -> str:
     kx.embed(embedding.filter(like="f"), by=embedding.label, title="kx.embed", ax=next(a))
     fig.suptitle(f"{theme}: machine learning")
     path = os.path.join(out_dir, f"{theme}-ml.png")
-    fig.savefig(path, bbox_inches="tight")
-    plt.close(fig)
+    _save(fig, path)
     return path
 
 
@@ -138,8 +137,7 @@ def render_panels(theme: str, out_dir: str) -> str:
     kx.plot(daily, "date", "temp", "calendar", title="calendar", ax=next(a))
     fig.suptitle(f"{theme}: panels")
     path = os.path.join(out_dir, f"{theme}-panels.png")
-    fig.savefig(path, bbox_inches="tight")
-    plt.close(fig)
+    _save(fig, path)
     return path
 
 
@@ -160,9 +158,20 @@ def render_img(theme: str, out_dir: str) -> str:
     kx.plot(d["images"], d["labels"], proba, "miscls", n=6, title="miscls", ax=next(a))
     fig.suptitle(f"{theme}: images")
     path = os.path.join(out_dir, f"{theme}-img.png")
+    _save(fig, path)
+    return path
+
+
+def _save(fig: plt.Figure, path: str) -> None:
+    """Save and close fig. A transparent sheet (clear) is laid over a checkerboard, so the transparency shows."""
     fig.savefig(path, bbox_inches="tight")
     plt.close(fig)
-    return path
+    image = plt.imread(path)
+    if image.shape[-1] == 4 and (image[..., 3] < 1).any():
+        rows, cols = np.indices(image.shape[:2]) // 12
+        board = np.where((rows + cols) % 2, 0.8, 1.0)[..., None]
+        alpha = image[..., 3:]
+        plt.imsave(path, np.clip(image[..., :3] * alpha + board * (1 - alpha), 0, 1))
 
 
 def main(out_dir: str | None = None) -> None:
