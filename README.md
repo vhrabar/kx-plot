@@ -283,7 +283,10 @@ are not vendored.
 
 Released under the MIT License. See [`LICENSE`](https://github.com/vhrabar/kx-plot/blob/main/LICENSE).
 
-Copyright © 2026 Vedran Hrabar
+Vendored colours keep their own licences:
 
-Vendored palettes and colourmaps keep their own licences; see [`kx/styles/palettes/LICENCES.md`](https://github.com/vhrabar/kx-plot/blob/main/kx/styles/palettes/LICENCES.md)
-and [`kx/styles/cmaps/LICENCES.md`](https://github.com/vhrabar/kx-plot/blob/main/kx/styles/cmaps/LICENCES.md).
+- themes: [`kx/styles/LICENCES.md`](https://github.com/vhrabar/kx-plot/blob/main/kx/styles/LICENCES.md)
+- palettes: [`kx/styles/palettes/LICENCES.md`](https://github.com/vhrabar/kx-plot/blob/main/kx/styles/palettes/LICENCES.md)
+- colourmaps: [`kx/styles/cmaps/LICENCES.md`](https://github.com/vhrabar/kx-plot/blob/main/kx/styles/cmaps/LICENCES.md)
+
+Copyright © 2026 Vedran Hrabar

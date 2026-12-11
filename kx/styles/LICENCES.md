@@ -6,7 +6,7 @@ its terms ask. The palettes and colormaps credit their sources in `palettes/LICE
 | Themes | Source | Licence |
 |---|---|---|
 | `sollight`, `soldark` | Solarized, Ethan Schoonover | MIT |
-| `nord` | Nord, Arctic Ice Studio | MIT |
+| `nord`, palette `nord` | Nord, Arctic Ice Studio | MIT |
 | `dracula` | Dracula Theme | MIT |
 | `gruvbox` | gruvbox, Pavel Pertsev | MIT |
 

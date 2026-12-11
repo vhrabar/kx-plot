@@ -1,0 +1,10 @@
+# Nord: the frost and aurora colours, as the nord theme cycles them
+# Arctic Ice Studio, https://www.nordtheme.com/ (MIT; see ../LICENCES.md)
+88C0D0
+D08770
+A3BE8C
+BF616A
+B48EAD
+EBCB8B
+5E81AC
+8FBCBB

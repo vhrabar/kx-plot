@@ -1,0 +1,11 @@
+# Paul Tol Muted: 9 colours for many categories, colour-blind safe (Tol's pale grey for bad data left out)
+# https://sronpersonalpages.nl/~pault/ (BSD-3-Clause style; see LICENCES.md)
+CC6677
+332288
+DDCC77
+117733
+88CCEE
+882255
+44AA99
+999933
+AA4499
