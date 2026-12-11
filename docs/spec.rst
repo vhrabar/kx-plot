@@ -26,6 +26,10 @@ Themes
 
 .. include:: kinds/_themes.rst
 
+``clear`` saves a transparent figure for slides of any colour; its grey text reads on white and on black.
+``highcontrast`` is for accessibility, ``sollight``, ``soldark``, ``nord``, ``dracula`` and ``gruvbox`` follow the
+editor colour schemes.
+
 ``kx.use`` sets the theme for the session, ``kx.context`` for one block, and both take a palette and a colormap:
 
 .. code-block:: python
@@ -42,7 +46,7 @@ Themes
 
 .. include:: kinds/_cmaps.rst
 
-``kx.register(name, colors)`` adds a palette (``cmap=True``: a colormap) of your own for the session.
+``kelly`` and ``glasbey`` are for plots with many categories. ``kx.register(name, colors)`` adds a palette (``cmap=True``: a colormap) of your own for the session.
 
 .. _common-flags:
 
