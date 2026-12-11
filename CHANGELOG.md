@@ -13,6 +13,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
   `sollight`, `soldark`, `nord`, `dracula` and `gruvbox` from the published colour schemes.
 - **Palettes** `kelly` (Kelly's 20 colours of maximum contrast), `glasbey` (32 colours far apart, for many
   categories), `tolmuted` (Paul Tol's muted scheme) and `nord`.
+- **Colormaps** from cmocean: `ice`, `dense` (sequential), `curl`, `delta` (diverging) and `topo` (sea and land);
+  and `rainbow4`, Peter Kovesi's CET rainbow with even perceptual steps.
 
 ### Fixed
 
