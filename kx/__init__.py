@@ -3,8 +3,8 @@ kx: tiny matplotlib helper.
 
 Token grammar for kx.plot(spec):   kind-theme-flag-flag-...
   kind  : line | step | area | band | scatter | bar | barh | lollipop | hist | kde | ridge | ecdf | box | violin
-          | strip | errbar | qq | heat | crosstab | count | missing | nullmap | hexbin | pie | donut | radar | parallel
-          | pair | cluster | mosaic | treemap | sunburst | target | joint
+          | strip | errbar | qq | heat | crosstab | count | missing | nullmap | hexbin | pie | donut | waffle
+          | radar | parallel | pair | cluster | mosaic | treemap | sunburst | target | joint
           | cm | roc | pr | calib | proba | thresh | gain | lift | pva | resid | imp | loss
           | lcurve | vcurve | elbow | embed | folds | shap
           | imgrid | meanimg | colorhist | imhist | segmask | saliency | miscls
@@ -18,7 +18,7 @@ Token grammar for kx.plot(spec):   kind-theme-flag-flag-...
           nocb sym logc (scatter, heat, hexbin, cluster, joint), corr ann (heat, cluster),
           norm ann nocb logc (crosstab), ann all (missing), sort (nullmap), diag (scatter, hexbin, joint),
           fit (scatter, joint), norm ann nocb (cm), norm (proba), best (thresh, loss, elbow),
-          nocb sym logc (resid), ann sort (pie, donut, target), ann (mosaic, treemap, sunburst), raw (radar),
+          nocb sym logc (resid), ann sort (pie, donut, waffle, target), ann (mosaic, treemap, sunburst), raw (radar),
           mean (parallel), std (meanimg), hsv map (colorhist), hsv (imhist), ann nocb sym logc (embed), partial (acf),
           week sum mk endlab (season), sum nocb sym logc (calendar), sort ann paired (folds),
           nocb (shap).

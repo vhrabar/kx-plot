@@ -8,6 +8,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ### Added
 
+- **Plot kind** `waffle`: shares of a whole as a 10 × 10 grid, a square per percent, from category counts or
+  values per category; `ann`, `sort`, `top=`.
 - **Themes** `clear` (transparent, for slides on any background), `mono` (black and greys in sans serif),
   `highcontrast` (7:1 text, thicker lines, larger type), `greybg` (a grey panel with a white grid), and
   `sollight`, `soldark`, `nord`, `dracula` and `gruvbox` from the published colour schemes.
