@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 
+### Added
+
+- **Themes** `clear` (transparent, for slides on any background), `mono` (black and greys in sans serif),
+  `highcontrast` (7:1 text, thicker lines, larger type), `greybg` (a grey panel with a white grid), and
+  `sollight`, `soldark`, `nord`, `dracula` and `gruvbox` from the published colour schemes.
+
 ## [0.9.0] - 2026-12-08
 
 ### Added

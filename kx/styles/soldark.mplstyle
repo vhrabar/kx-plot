@@ -1,0 +1,21 @@
+# Solarized dark, Ethan Schoonover (MIT; see LICENCES.md)
+figure.facecolor: 002B36
+axes.facecolor:   002B36
+savefig.facecolor: 002B36
+text.color:       93A1A1
+axes.labelcolor:  93A1A1
+xtick.color:      839496
+ytick.color:      839496
+axes.edgecolor:   586E75
+grid.color:       073642
+grid.linestyle:   -
+axes.spines.top:  False
+axes.spines.right: False
+axes.prop_cycle:  cycler('color', ['268BD2', 'CB4B16', '859900', 'DC322F', '6C71C4', '2AA198', 'D33682', 'B58900'])
+figure.figsize:   8, 4.5
+figure.dpi:       110
+font.size:        11
+axes.titlesize:   13
+axes.titleweight: bold
+legend.frameon:   False
+lines.linewidth:  2
