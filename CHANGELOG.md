@@ -12,6 +12,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
   `highcontrast` (7:1 text, thicker lines, larger type), `greybg` (a grey panel with a white grid), and
   `sollight`, `soldark`, `nord`, `dracula` and `gruvbox` from the published colour schemes.
 
+### Fixed
+
+- Numbers and labels drawn on a cell (`crosstab`, `heat`, `marimekko`, `mosaic`, `sunburst`, pie percents) no
+  longer get a stroke, so they stay readable under `plt.xkcd()`.
+
 ## [0.9.0] - 2026-12-08
 
 ### Added

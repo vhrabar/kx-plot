@@ -3,6 +3,7 @@ import datetime as dt
 from collections.abc import Callable
 
 import matplotlib as mpl
+import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 import pytest
@@ -515,3 +516,10 @@ def test_line_date_on_a_polars_date_column() -> None:
     polars = kx.plot(pl.DataFrame({"day": days, "v": np.arange(30.0)}), "day", "v", "line-date")
     pandas = kx.plot(pd.DataFrame({"day": pd.to_datetime(days), "v": np.arange(30.0)}), "day", "v", "line-date")
     assert _drawn(polars) == _drawn(pandas)
+
+
+def test_text_on_a_cell_has_no_stroke() -> None:
+    # plt.xkcd() strokes every artist in white, which hid white numbers on dark cells
+    with plt.xkcd():
+        ax = kx.plot(pd.DataFrame({"a": ["x", "y", "y"], "b": ["u", "u", "v"]}), "a", "b", "crosstab-ann")
+    assert [t.get_path_effects() for t in ax.texts] == [[], [], [], []]

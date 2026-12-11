@@ -409,7 +409,7 @@ def _pie(ax: Axes, x: ArrayLike, y: ArrayLike | None, flags: set[str], hole: flo
             angle = np.deg2rad((w.theta1 + w.theta2) / 2)
             r = 1 - (1 - hole) / 2 if hole else 0.62
             ax.text(r * np.cos(angle), r * np.sin(angle), f"{s / sizes.sum():.0%}", ha="center", va="center",
-                    color=ink(w.get_facecolor()))
+                    color=ink(w.get_facecolor()), path_effects=[])
     if hole:
         ax.text(0, 0, f"{sizes.sum():g}", ha="center", va="center", fontsize="x-large")
     if named:                                   # the pie fills the axes: its legend goes beside it
