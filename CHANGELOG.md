@@ -6,6 +6,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 
+### Added
+
+- **Plot kind** `waffle`: shares of a whole as a 10 × 10 grid, a square per percent, from category counts or
+  values per category; `ann`, `sort`, `top=`.
+- **Themes** `clear` (transparent, for slides on any background), `mono` (black and greys in sans serif),
+  `highcontrast` (7:1 text, thicker lines, larger type), `greybg` (a grey panel with a white grid), and
+  `sollight`, `soldark`, `nord`, `dracula` and `gruvbox` from the published colour schemes.
+- **Palettes** `kelly` (Kelly's 20 colours of maximum contrast), `glasbey` (32 colours far apart, for many
+  categories), `tolmuted` (Paul Tol's muted scheme) and `nord`.
+- **Colormaps** from cmocean: `ice`, `dense` (sequential), `curl`, `delta` (diverging) and `topo` (sea and land);
+  and `rainbow4`, Peter Kovesi's CET rainbow with even perceptual steps.
+
+### Fixed
+
+- Numbers and labels drawn on a cell (`crosstab`, `heat`, `marimekko`, `mosaic`, `sunburst`, pie percents) no
+  longer get a stroke, so they stay readable under `plt.xkcd()`.
+
 ## [0.9.0] - 2026-12-08
 
 ### Added

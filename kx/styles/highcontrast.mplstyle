@@ -1,0 +1,26 @@
+# for accessibility: black on white (21:1), thicker lines and larger type, Paul Tol's high-contrast colours
+# (https://sronpersonalpages.nl/~pault/, see palettes/LICENCES.md) and cividis
+figure.facecolor: FFFFFF
+axes.facecolor:   FFFFFF
+savefig.facecolor: FFFFFF
+text.color:       000000
+axes.labelcolor:  000000
+axes.edgecolor:   000000
+xtick.color:      000000
+ytick.color:      000000
+grid.color:       BBBBBB
+axes.linewidth:   1.5
+xtick.major.width: 1.5
+ytick.major.width: 1.5
+axes.prop_cycle:  cycler('color', ['004488', 'DDAA33', 'BB5566', '000000'])
+image.cmap:       cividis
+axes.spines.top:  False
+axes.spines.right: False
+figure.figsize:   8, 4.5
+figure.dpi:       110
+font.size:        14
+axes.titlesize:   16
+axes.titleweight: bold
+legend.frameon:   False
+lines.linewidth:  3
+lines.markersize: 8

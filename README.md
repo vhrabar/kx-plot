@@ -58,13 +58,14 @@ kx.plot(df.value, spec='box', by=df.group)         # one box per group (also rid
 |-------|-----------------------------------------------------------------------------------------------|
 | kind  | `line` `step` `area` `band` `scatter` `bar` `barh` `lollipop` `hist` `kde` `ridge` `ecdf`     |
 |       | `box` `violin` `strip` `errbar` `qq` `count` `crosstab` `hexbin` `heat` `missing` `nullmap`   |
-|       | `pie` `donut` `radar` `parallel` `pair` `cluster` `mosaic` `treemap` `sunburst` `target`      |
-|       | `joint`                                                                                       |
+|       | `pie` `donut` `waffle` `radar` `parallel` `pair` `cluster` `mosaic` `treemap` `sunburst`      |
+|       | `target` `joint`                                                                              |
 |       | Time series: `acf` `season` `calendar`                                                        |
 |       | ML: `cm` `roc` `pr` `calib` `proba` `thresh` `gain` `lift` `pva` `resid` `imp` `loss`         |
 |       | `lcurve` `vcurve` `elbow` `embed` `folds` `shap`                                              |
 |       | Images: `imgrid` `meanimg` `colorhist` `imhist` `segmask` `saliency` `miscls`                 |
-| theme | `dark` `light` `minimal` `colorblind` `paper` `science` `talk` `poster` `thesis`              |
+| theme | `dark` `light` `minimal` `colorblind` `paper` `science` `talk` `poster` `thesis` `clear`      |
+|       | `mono` `highcontrast` `greybg` `sollight` `soldark` `nord` `dracula` `gruvbox`                |
 | flags | `grid` `leg` `legout` `tight` `rot` `wrap` `logx` `logy` `logxy` `symlogy` `zero` `eq` `pct`  |
 |       | `si` `facet`; per kind: `stack` `norm` `cum` `date` `mk` `endlab` `ci` `sort` `ann` `mean`    |
 |       | `median` `sd` `nocb` `sym` `logc` `corr` `all` `diag` `fit` `best` `raw` `sig` `partial`      |
@@ -236,22 +237,45 @@ rcParams can be overridden in `kx.use` with `__` for dots: `kx.use('dark', figur
 Every kind, option, flag and config, with its output, is in the
 [Example Usage notebook](https://github.com/vhrabar/kx-plot/blob/main/Example%20Usage.ipynb).
 
+## Themes
+
+A theme sets the background, text, colours and sizes. `kx.use(theme)` sets it for the session, `kx.context(theme)`
+for one block, and a theme in the spec (`'line-paper'`) for one plot.
+
+| Name                                            | For                                                    |
+|-------------------------------------------------|--------------------------------------------------------|
+| `dark` `light`                                  | notebooks                                              |
+| `minimal`                                       | `light` without the box, a grid along the values       |
+| `greybg`                                        | a grey panel with a white grid, as ggplot              |
+| `colorblind`                                    | Okabe-Ito colours and a linestyle each, `cividis`      |
+| `highcontrast`                                  | accessibility: black on white, thick lines, large type |
+| `mono`                                          | black and greys with linestyles, sans serif            |
+| `paper` `science` `thesis`                      | print: greyscale, one journal column, A4 thesis        |
+| `talk` `poster`                                 | slides and posters: large type, thick lines            |
+| `clear`                                         | slides on any background: transparent, grey text       |
+| `sollight` `soldark` `nord` `dracula` `gruvbox` | the editor colour schemes                              |
+
+`clear` saves a transparent PNG; its grey text reads on white and on black.
+
 ## Palettes
 
 Palettes for `kx.use(theme, palette=...)`, they swap only the colours; a theme's
 other cycled properties (such as `paper`'s linestyles) stay.
 
-| Name                                     | Source             |
-|------------------------------------------|--------------------|
-| `okabe`                                  | Okabe & Ito (2008) |
-| `tolbright` `tolvibrant` `tollight`      | Paul Tol           |
-| `tolhc` `tolmc`                          | Paul Tol           |
-| `petroff6` `petroff8` `petroff10`        | Petroff (2021)     |
-| `tab10` `tab20` `tableaucb`              | Tableau            |
-| `set1` `set2` `dark2` `paired`           | ColorBrewer        |
-| `ibm`                                    | IBM Design Colors  |
+| Name                                | Source                  |
+|-------------------------------------|-------------------------|
+| `okabe`                             | Okabe & Ito (2008)      |
+| `tolbright` `tolvibrant` `tollight` | Paul Tol                |
+| `tolhc` `tolmc` `tolmuted`          | Paul Tol                |
+| `petroff6` `petroff8` `petroff10`   | Petroff (2021)          |
+| `tab10` `tab20` `tableaucb`         | Tableau                 |
+| `set1` `set2` `dark2` `paired`      | ColorBrewer             |
+| `ibm`                               | IBM Design Colors       |
+| `kelly`                             | Kelly (1965)            |
+| `glasbey`                           | Glasbey et al. (2007)   |
+| `nord`                              | Nord                    |
 
-`kx.palette('okabe')` returns the hex codes. A list of colours works too: `palette=['#264653', '#e9c46a']`.
+`kelly` (20) and `glasbey` (32) are for many categories. `kx.palette('okabe')` returns the hex codes. A list of colours works too: `palette=['#264653', '#e9c46a']`.
 `kx.register('brand', colors)` adds a named palette for the session, `cmap=True` a colourmap through the colours.
 
 ## Colourmaps
@@ -260,20 +284,23 @@ Colourmaps for `kx.use(theme, cmap=...)` colour continuous values, such as a num
 Without `cmap`, the theme's own default applies.
 Add `_r` to any name to reverse it, e.g. `cmap="thermal_r"`.
 
-| Name                                           | Type                             |
-|------------------------------------------------|----------------------------------|
-| `viridis` `magma` `plasma` `inferno` `cividis` | Sequential, perceptually uniform |
-| `turbo`                                        | Sequential, rainbow              |
-| `blues` `greys`                                | Sequential, ColorBrewer          |
-| `coolwarm`                                     | Diverging                        |
-| `rdbu`                                         | Diverging, ColorBrewer           |
-| `berlin` `managua` `vanimo`                    | Diverging, dark centre           |
-| `twilight`                                     | Cyclic, for angles and phases    |
-| `thermal` `haline` `deep`                      | Sequential, cmocean (vendored)   |
-| `balance`                                      | Diverging, cmocean (vendored)    |
-| `batlow` `lipari` `hawaii` `oslo` `davos`      | Sequential, Crameri (vendored)   |
-| `vik` `roma` `bam` `cork`                      | Diverging, Crameri (vendored)    |
-| `romaO`                                        | Cyclic, Crameri (vendored)       |
+| Name                                           | Type                                |
+|------------------------------------------------|-------------------------------------|
+| `viridis` `magma` `plasma` `inferno` `cividis` | Sequential, perceptually uniform    |
+| `turbo`                                        | Sequential, rainbow                 |
+| `blues` `greys`                                | Sequential, ColorBrewer             |
+| `coolwarm`                                     | Diverging                           |
+| `rdbu`                                         | Diverging, ColorBrewer              |
+| `berlin` `managua` `vanimo`                    | Diverging, dark centre              |
+| `twilight`                                     | Cyclic, for angles and phases       |
+| `thermal` `haline` `deep`                      | Sequential, cmocean (vendored)      |
+| `ice` `dense`                                  | Sequential, cmocean (vendored)      |
+| `balance` `curl` `delta`                       | Diverging, cmocean (vendored)       |
+| `topo`                                         | Sea and land, cmocean (vendored)    |
+| `rainbow4`                                     | Rainbow, even steps, CET (vendored) |
+| `batlow` `lipari` `hawaii` `oslo` `davos`      | Sequential, Crameri (vendored)      |
+| `vik` `roma` `bam` `cork`                      | Diverging, Crameri (vendored)       |
+| `romaO`                                        | Cyclic, Crameri (vendored)          |
 
 `kx.cmaps()` lists the ones that are available in the installed matplotlib as those implemented in matplotlib 3.10 or newer
 are not vendored.
@@ -283,7 +310,10 @@ are not vendored.
 
 Released under the MIT License. See [`LICENSE`](https://github.com/vhrabar/kx-plot/blob/main/LICENSE).
 
-Copyright © 2026 Vedran Hrabar
+Vendored colours keep their own licences:
 
-Vendored palettes and colourmaps keep their own licences; see [`kx/styles/palettes/LICENCES.md`](https://github.com/vhrabar/kx-plot/blob/main/kx/styles/palettes/LICENCES.md)
-and [`kx/styles/cmaps/LICENCES.md`](https://github.com/vhrabar/kx-plot/blob/main/kx/styles/cmaps/LICENCES.md).
+- themes: [`kx/styles/LICENCES.md`](https://github.com/vhrabar/kx-plot/blob/main/kx/styles/LICENCES.md)
+- palettes: [`kx/styles/palettes/LICENCES.md`](https://github.com/vhrabar/kx-plot/blob/main/kx/styles/palettes/LICENCES.md)
+- colourmaps: [`kx/styles/cmaps/LICENCES.md`](https://github.com/vhrabar/kx-plot/blob/main/kx/styles/cmaps/LICENCES.md)
+
+Copyright © 2026 Vedran Hrabar

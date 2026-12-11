@@ -251,6 +251,35 @@ def test_every_shipped_style_loads() -> None:
         kx.use(name)
 
 
+def _contrast(a: str, b: str) -> float:
+    """WCAG contrast ratio of two colours, 1 to 21."""
+    def lum(c: str) -> float:
+        r, g, b = (v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4 for v in mpl.colors.to_rgb(c))
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b
+    lo, hi = sorted([lum(a), lum(b)])
+    return (hi + 0.05) / (lo + 0.05)
+
+
+@pytest.mark.parametrize("name", kx.styles())
+def test_theme_text_and_lines_stand_out(name: str) -> None:
+    kx.use(name)
+    rc = mpl.rcParams
+    # clear has no background of its own: it must read on white and on black
+    backs = ["#ffffff", "#000000"] if name == "clear" else [rc["figure.facecolor"]]
+    least = 7 if name == "highcontrast" else 4.5
+    for back in backs:
+        assert _contrast(rc["text.color"], back) >= least
+    # the scheme themes left out accents under 3:1, the WCAG minimum for graphics
+    if name in {"sollight", "soldark", "nord", "dracula", "gruvbox"}:
+        assert min(_contrast(c, rc["axes.facecolor"]) for c in rc["axes.prop_cycle"].by_key()["color"]) >= 3
+
+
+def test_clear_saves_a_transparent_figure(tmp_path: Path) -> None:
+    ax = kx.plot(X, Y, "line-clear")
+    ax.figure.savefig(tmp_path / "clear.png")
+    assert mpl.image.imread(tmp_path / "clear.png")[0, 0, 3] == 0
+
+
 # ---------- kx.register ----------
 @pytest.fixture(autouse=True)
 def runtime_registry() -> Iterator[None]:

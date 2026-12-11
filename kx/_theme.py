@@ -13,9 +13,10 @@ BUILTIN_CMAPS = ("viridis", "magma", "plasma", "inferno", "cividis", "turbo",
                  "twilight", "coolwarm", "berlin", "managua", "vanimo")
 # lowercase names for matplotlib's ColorBrewer maps, registered as copies
 BREWER_CMAPS = {"blues": "Blues", "greys": "Greys", "rdbu": "RdBu"}
-# styles/cmaps/<name>.txt: cmocean, then Crameri's Scientific colour maps 8
-VENDORED_CMAPS = ("thermal", "haline", "deep", "balance",
-                  "batlow", "lipari", "hawaii", "oslo", "davos", "vik", "roma", "bam", "cork", "romaO")
+# styles/cmaps/<name>.txt: cmocean, Crameri's Scientific colour maps 8, then CET
+VENDORED_CMAPS = ("thermal", "haline", "deep", "balance", "ice", "dense", "curl", "delta", "topo",
+                  "batlow", "lipari", "hawaii", "oslo", "davos", "vik", "roma", "bam", "cork", "romaO",
+                  "rainbow4")
 
 # kx.register: name -> '#rrggbb' colours, for this session
 _RUNTIME_PALETTES: dict[str, list[str]] = {}

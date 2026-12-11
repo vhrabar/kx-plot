@@ -361,9 +361,9 @@ def _legend_right(ax: Axes, title: str | None, gap: float = 0.02) -> None:
 
 def _check_pie(y: ArrayLike, z: ArrayLike | None, flags: set[str]) -> None:
     if z is not None:
-        raise ValueError("kind 'pie' takes the categories (x) and maybe their values (y), no z")
+        raise ValueError("pie, donut and waffle take the categories (x) and maybe their values (y), no z")
     if y is not None and (np.asarray(y, dtype=float) < 0).any():
-        raise ValueError("a pie's values are shares of a whole and cannot be negative")
+        raise ValueError("pie, donut and waffle values are shares of a whole and cannot be negative")
 
 
 def _shares(x: ArrayLike, y: ArrayLike | None, flags: set[str], top: int) -> tuple[list[str], np.ndarray, bool]:
@@ -379,7 +379,7 @@ def _shares(x: ArrayLike, y: ArrayLike | None, flags: set[str], top: int) -> tup
         sums = pd.Series(ys).groupby(pd.Series(xs).astype(str), sort=False).sum(min_count=1).dropna()
         cats, sizes = list(sums.index), sums.to_numpy()
     if not sizes.sum() > 0:
-        raise ValueError("a pie needs a positive total to split")
+        raise ValueError("shares need a positive total to split")
     order = np.argsort(-sizes, kind="stable")
     if len(sizes) > top:                        # keep the top - 1 largest, in their order, and fold the rest
         keep = np.sort(order[:top - 1]) if "sort" not in flags else order[:top - 1]
@@ -409,7 +409,7 @@ def _pie(ax: Axes, x: ArrayLike, y: ArrayLike | None, flags: set[str], hole: flo
             angle = np.deg2rad((w.theta1 + w.theta2) / 2)
             r = 1 - (1 - hole) / 2 if hole else 0.62
             ax.text(r * np.cos(angle), r * np.sin(angle), f"{s / sizes.sum():.0%}", ha="center", va="center",
-                    color=ink(w.get_facecolor()))
+                    color=ink(w.get_facecolor()), path_effects=[])
     if hole:
         ax.text(0, 0, f"{sizes.sum():g}", ha="center", va="center", fontsize="x-large")
     if named:                                   # the pie fills the axes: its legend goes beside it
@@ -433,6 +433,49 @@ def donut(ax: Axes, x: ArrayLike, y: ArrayLike | None, z: None, flags: set[str],
     if not 0 < hole < 1:
         raise ValueError(f"hole= is a share of the radius between 0 and 1, got {hole}")
     _pie(ax, x, y, flags, hole, top, **kw)
+
+
+def _cells(sizes: np.ndarray, n: int = 100) -> np.ndarray:
+    """sizes as whole cells adding up to n: each gets its share rounded down, and the cells left over go to the
+    largest remainders (the earlier category on a tie)."""
+    exact = n * sizes / sizes.sum()
+    cells = np.floor(exact).astype(int)
+    cells[np.argsort(-(exact - cells), kind="stable")[:n - cells.sum()]] += 1
+    return cells
+
+
+@kind("waffle", flags=("ann", "sort"), needs_y=False, check=_check_pie)
+def waffle(ax: Axes, x: ArrayLike, y: ArrayLike | None, z: None, flags: set[str], top: int = 7,
+           **kw: Any) -> None:
+    """Shares of a whole as a 10 x 10 grid, a square per percent: the counts of x's categories, or with y their
+    summed values, filled column by column from the bottom left. The legend beside it names the colours;
+    ann = the percent in it, sort = largest first. Past top= categories (7) the smallest fold into 'other'.
+    A share under half a percent may get no square. To compare shares, bar reads better. kw: the squares."""
+    cats, sizes, folded = _shares(x, y, flags, top)
+    colors = [c["color"] for c, _ in zip(plt.rcParams["axes.prop_cycle"], cats, strict=False)]
+    colors = (colors * (len(cats) // len(colors) + 1))[:len(cats)]
+    if folded:
+        colors[-1] = "0.6"
+    cell = 0
+    for name, size, n, colour in zip(cats, sizes, _cells(sizes), colors, strict=True):
+        for k in range(cell, cell + n):
+            ax.add_patch(mpl.patches.Rectangle((k // 10, k % 10), 0.88, 0.88, color=colour, linewidth=0, **kw))
+        cell += n
+        text = f"{name} {_percent(size / sizes.sum())}" if "ann" in flags else str(name)
+        # an empty legend handle, so a category without a square is still named
+        ax.add_patch(mpl.patches.Rectangle((0, 0), 0, 0, color=colour, label=text))
+    ax.set_xlim(-0.12, 10)
+    ax.set_ylim(-0.12, 10)
+    ax.set_aspect("equal")
+    ax.set_axis_off()
+    _legend_right(ax, label(x, "") or None)
+
+
+def _percent(share: float) -> str:
+    """A share as a whole percent; near the ends as '<1%' and '>99%', not as '0%' and '100%'."""
+    if 0 < share < 0.005:
+        return "<1%"
+    return ">99%" if 0.995 <= share < 1 else f"{share:.0%}"
 
 
 MAX_PROFILES = 10                               # more polygons than this on one radar is a scribble

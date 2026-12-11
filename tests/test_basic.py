@@ -3,6 +3,7 @@ import datetime as dt
 from collections.abc import Callable
 
 import matplotlib as mpl
+import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 import pytest
@@ -325,6 +326,28 @@ def test_donut_ring_with_the_total_in_the_hole() -> None:
     assert sum(_spans(ax)) == pytest.approx(1)
 
 
+def _squares(ax: Axes) -> dict[str, int]:
+    """Squares per legend name: each category's colour counted over the 10 x 10 grid."""
+    colour = {to_hex(h.get_facecolor()): t.get_text() for h, t in
+              zip(ax.get_legend().legend_handles, ax.get_legend().get_texts(), strict=True)}
+    cells = [colour[to_hex(p.get_facecolor())] for p in ax.patches if p.get_width() > 0]
+    return {name: cells.count(name) for name in colour.values()}
+
+
+def test_waffle_rounds_to_100_squares_by_largest_remainder() -> None:
+    ax = kx.plot(["a", "b", "c"], [1, 1, 1], "waffle")
+    assert _squares(ax) == {"a": 34, "b": 33, "c": 33}
+    ax = kx.plot(["a", "b", "c", "d"], [99.6, 0.2, 0.1, 0.1], "waffle-ann")
+    assert _squares(ax) == {"a >99%": 100, "b <1%": 0, "c <1%": 0, "d <1%": 0}
+
+
+def test_waffle_folds_past_top_into_grey_other() -> None:
+    ax = kx.plot(list("abcdefghij"), list(range(10, 0, -1)), "waffle-ann", top=4)
+    assert list(_squares(ax)) == ["a 18%", "b 16%", "c 15%", "other 51%"]
+    assert to_hex(ax.get_legend().legend_handles[-1].get_facecolor()) == to_hex("0.6")
+    assert sum(_squares(ax).values()) == 100
+
+
 @pytest.mark.parametrize(("call", "error", "match"), [
     (lambda: kx.plot(["a"], [1], [2], "pie"), ValueError, "no z"),
     (lambda: kx.plot(["a", "b"], [1, -1], "pie"), ValueError, "negative"),
@@ -436,6 +459,7 @@ SHORT = pd.DataFrame({"name": list("abcde"), "v": [3.0, 1, 4, 1.5, 9], "w": [2.0
 
 PARITY = {
     "line": lambda f: kx.plot(f(MIXED), "t", "a", "b", "line-leg"),
+    "waffle": lambda f: kx.plot(f(PASSENGERS), "port", "waffle-ann"),
     "line endlab": lambda f: kx.plot(f(MIXED), "t", "a", "b", "line-endlab"),
     "line date": lambda f: kx.plot(f(MIXED), "day", "a", "line-date"),
     "line text date": lambda f: kx.plot(f(MIXED), "text day", "a", "line-date-mk"),
@@ -515,3 +539,10 @@ def test_line_date_on_a_polars_date_column() -> None:
     polars = kx.plot(pl.DataFrame({"day": days, "v": np.arange(30.0)}), "day", "v", "line-date")
     pandas = kx.plot(pd.DataFrame({"day": pd.to_datetime(days), "v": np.arange(30.0)}), "day", "v", "line-date")
     assert _drawn(polars) == _drawn(pandas)
+
+
+def test_text_on_a_cell_has_no_stroke() -> None:
+    # plt.xkcd() strokes every artist in white, which hid white numbers on dark cells
+    with plt.xkcd():
+        ax = kx.plot(pd.DataFrame({"a": ["x", "y", "y"], "b": ["u", "u", "v"]}), "a", "b", "crosstab-ann")
+    assert [t.get_path_effects() for t in ax.texts] == [[], [], [], []]

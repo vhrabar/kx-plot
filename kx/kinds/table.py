@@ -207,7 +207,8 @@ def _matrix(ax: Axes, frame: pd.DataFrame, flags: set[str], cblabel: str, fmt: s
     if "ann" in flags:
         for (i, j), v in np.ndenumerate(values):
             if np.isfinite(v):
-                ax.text(j, i, fmt.format(v), ha="center", va="center", color=ink(im.cmap(float(im.norm(v)))))
+                ax.text(j, i, fmt.format(v), ha="center", va="center", color=ink(im.cmap(float(im.norm(v)))),
+                        path_effects=[])
     return im
 
 
@@ -421,7 +422,7 @@ def mosaic(ax: Axes, x: ArrayLike, y: ArrayLike, z: ArrayLike | None, flags: set
                                                                                 "linewidth": 0, **kw}))
                 if "ann" in flags and n and part > 0.018 and h > 0.04:   # a sliver has no room for a number
                     ax.text(x0 + part / 2, top - h / 2, f"{n:g}", ha="center", va="center", color=ink(color),
-                            fontsize="small")
+                            fontsize="small", path_effects=[])
                 x0 += part + gap
             top -= h + GAP
         left += w + GAP
@@ -537,7 +538,7 @@ def treemap(ax: Axes, x: ArrayLike, y: ArrayLike | None, z: ArrayLike | None, fl
             elif "ann" in flags and rect[2] > 0.08 and rect[3] > 0.07:   # the path below x: colour says x
                 text = " / ".join((*path, name)[1:] if d else (name,))
                 ax.text(rect[0] + rect[2] / 2, rect[1] + rect[3] / 2, f"{text}\n{n:g}", ha="center",
-                        va="center", color=ink(fill), fontsize="small")
+                        va="center", color=ink(fill), fontsize="small", path_effects=[])
     draw(nodes, (0.0, 0.0, 1.0, 1.0), 0, None, ())
     ax.set_xlim(0, 1)
     ax.set_ylim(0, 1)
@@ -572,7 +573,7 @@ def sunburst(ax: Axes, x: ArrayLike, y: ArrayLike | None, z: ArrayLike | None, f
                 ax.bar(0, 0, width=0, color=fill, label=name)                   # legend handle
             if "ann" in flags and span * (bottom + ring / 2) > 0.25:
                 ax.text(start + span / 2, bottom + ring / 2, str(name), ha="center", va="center",
-                        color=ink(fill), fontsize="small")
+                        color=ink(fill), fontsize="small", path_effects=[])
             draw(children, start, d + 1, colour)
             start += span
     draw(nodes, 0.0, 0, None)

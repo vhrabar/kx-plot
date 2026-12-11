@@ -1,0 +1,34 @@
+# Glasbey: 32 colours as far apart as possible in CIELAB, and from white and black, for many categories.
+# (Glasbey et al. 2007, greedy); no licence - manullz generated
+0000FF
+FF0000
+00E100
+FF1EB4
+E1B400
+0087FF
+2D874B
+B45A5A
+0F7896
+692D78
+B45AFF
+F0A5F0
+5A4B00
+D2B478
+F0005A
+C35A00
+78A500
+00D2D2
+00E187
+96C3FF
+003CC3
+968787
+FF00FF
+A5005A
+96000F
+004B96
+3C4B3C
+96D2A5
+FF78A5
+A51EA5
+FF695A
+5A4B69
