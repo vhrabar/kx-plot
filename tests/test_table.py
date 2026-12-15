@@ -462,6 +462,20 @@ def test_mosaic_counts_nan_and_leaves_slivers_unlabelled() -> None:
     assert len(ax.texts) < len(filled)                                   # the NaN column's slivers stay bare
 
 
+@pytest.mark.filterwarnings("error")
+@pytest.mark.parametrize("backend", ["pandas", "polars"])
+def test_mosaic_keeps_an_unused_level_as_an_empty_column(backend: str) -> None:
+    df = pd.DataFrame({"x": pd.Categorical(["a", "a", "b", "c"], categories=["a", "b", "z", "c"]),
+                       "y": ["u", "v", "u", "v"]})
+    ax = kx.plot(df if backend == "pandas" else _to_polars(df), "x", "y", "mosaic")
+    assert [t.get_text() for t in ax.get_xticklabels()] == ["a", "b", "z", "c"]
+    tiles = _tiles(ax)
+    assert len(tiles) == 4
+    assert all(np.isfinite([p.get_x(), p.get_y(), p.get_width(), p.get_height()]).all() for p in tiles)
+    a, _, b, c = tiles
+    assert a.get_width() == pytest.approx(2 * b.get_width()) == pytest.approx(2 * c.get_width())
+
+
 def test_mosaic_alone_keeps_its_legend_and_in_a_grid_leaves_the_layout() -> None:
     ax = kx.plot(["a", "b"], ["u", "v"], "mosaic")
     assert ax.figure.get_layout_engine() is not None

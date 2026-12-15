@@ -409,6 +409,10 @@ def mosaic(ax: Axes, x: ArrayLike, y: ArrayLike, z: ArrayLike | None, flags: set
         centres.append(left + w / 2)
         top = 1.0                               # the first y category on top, read like a table
         column = counts[i].sum()
+        # account for unused category
+        if not column:
+            left += w + GAP
+            continue
         for j in range(len(ys)):
             h = (1 - GAP * (len(ys) - 1)) * counts[i, j].sum() / column
             gap = min(GAP / 2, 0.2 * w / max(len(zs) - 1, 1))    # a thin column gets thin gaps, never negative

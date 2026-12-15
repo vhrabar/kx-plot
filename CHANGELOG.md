@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 
+### Fixed
+
+- `mosaic` with a category no row has (an unused pandas categorical or polars `Enum` level) no longer divides 0 by 0: the level keeps its label over an empty column, as in `crosstab`.
+
 ## [0.10.0] - 2026-12-11
 
 ### Added
