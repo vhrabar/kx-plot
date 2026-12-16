@@ -1,4 +1,5 @@
 """kx.plot itself: spec parsing, call shapes, keywords, and kinds that are table, panel or polar kinds."""
+import pickle
 import re
 from collections.abc import Callable, Iterator
 from typing import Any
@@ -61,6 +62,54 @@ def test_parse_hints_close_tokens(spec: str, hint: str) -> None:
 def test_parse_rejects_bad_specs(spec: str, match: str) -> None:
     with pytest.raises(ValueError, match=match):
         kx.parse(spec)
+
+
+def _problems(spec: str) -> list[tuple]:
+    """(code, token, start) of each problem, after checking that the offsets cut the token out of the spec."""
+    with pytest.raises(kx.SpecError) as e:
+        kx.parse(spec)
+    assert e.value.spec == spec
+    assert all(spec[p.start:p.end] == p.token for p in e.value.problems)
+    return [(p.code, p.token, p.start) for p in e.value.problems]
+
+
+@pytest.mark.parametrize(("spec", "expected"), [
+    ("line-nope-grid", [("unknown", "nope", 5)]),
+    ("line--dark", [("empty", "", 5)]),
+    ("", [("empty", "", 0)]),
+    ("line-nope-grid-zzz", [("unknown", "nope", 5), ("unknown", "zzz", 15)]),
+    ("line-grid-scatter", [("two-kinds", "scatter", 10)]),
+    ("line-line", [("two-kinds", "line", 5)]),
+    ("dark-line-light", [("two-themes", "light", 10)]),
+    ("line-fit", [("wrong-kind", "fit", 5)]),
+    ("fit", [("wrong-kind", "fit", 0)]),
+    ("line-logy-grid-zero", [("exclusive", "zero", 15)]),
+    ("line-zero-logy", [("exclusive", "logy", 10)]),
+    ("line-nope-fit-pct-si", [("unknown", "nope", 5), ("wrong-kind", "fit", 10), ("exclusive", "si", 18)]),
+    ("scater-fit", [("unknown", "scater", 0)]),
+    ("line-scatter-fit", [("two-kinds", "scatter", 5)]),
+])
+def test_spec_error_lists_every_problem(spec: str, expected: list[tuple]) -> None:
+    assert _problems(spec) == expected
+
+
+def test_spec_error_hints_and_messages() -> None:
+    with pytest.raises(kx.SpecError) as e:
+        kx.parse("line-lgo-zzz")
+    lgo, zzz = e.value.problems
+    assert set(lgo.hints) == {"leg", "legout"}
+    assert zzz.hints == ()
+    assert "'lgo'" in lgo.message
+    assert "zzz" not in lgo.message
+    assert str(e.value) == ("unknown tokens: ['lgo', 'zzz']. Did you mean 'leg' or 'legout' for 'lgo'? "
+                            "Run kx.grammar() to see valid ones.")
+
+
+def test_spec_error_pickles() -> None:
+    with pytest.raises(kx.SpecError) as e:
+        kx.parse("line-nope")
+    back = pickle.loads(pickle.dumps(e.value))
+    assert (str(back), back.spec, back.problems) == (str(e.value), e.value.spec, e.value.problems)
 
 
 # ---------- call shapes ----------

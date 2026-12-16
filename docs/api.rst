@@ -39,6 +39,8 @@ Specs
 .. autoclass:: kx.Spec
    :members: slug
 
+.. autoexception:: kx.SpecError
+
 .. autofunction:: kx.grammar
 .. autofunction:: kx.source
 

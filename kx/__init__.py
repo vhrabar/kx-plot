@@ -76,7 +76,7 @@ from ._metrics import pr_ap, roc_auc
 from ._overview import overview
 from ._plot import plot
 from ._save import save
-from ._spec import COMMON_FLAGS, KINDS, Spec, all_flags, parse
+from ._spec import COMMON_FLAGS, KINDS, Spec, SpecError, all_flags, parse
 from ._theme import (
     BREWER_CMAPS,
     BUILTIN_CMAPS,
@@ -92,9 +92,10 @@ from ._theme import (
 )
 from .typing import DataFrame
 
-__all__ = ["BREWER_CMAPS", "BUILTIN_CMAPS", "VENDORED_CMAPS", "Spec", "__version__", "cmaps", "context", "cramers",
-           "datasets", "embed", "evaluate", "grammar", "grid", "load", "missing", "overview", "palette", "palettes",
-           "parse", "plot", "pr_ap", "register", "roc_auc", "save", "show", "source", "styles", "typing", "use"]
+__all__ = ["BREWER_CMAPS", "BUILTIN_CMAPS", "VENDORED_CMAPS", "Spec", "SpecError", "__version__", "cmaps", "context",
+           "cramers", "datasets", "embed", "evaluate", "grammar", "grid", "load", "missing", "overview", "palette",
+           "palettes", "parse", "plot", "pr_ap", "register", "roc_auc", "save", "show", "source", "styles", "typing",
+           "use"]
 
 
 def _version() -> str:

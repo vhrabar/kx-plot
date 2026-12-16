@@ -21,6 +21,17 @@ plot, and ``str(kx.parse(spec))`` gives the canonical form.
    kx.plot(x, y, "line", linewidth=3)     # other keywords go to matplotlib
    kx.grammar("hist")                     # what one kind does and which flags it takes
 
+A spec with a mistake raises ``kx.SpecError``, a ``ValueError`` whose ``problems`` list every wrong token and where
+it is:
+
+.. code-block:: python
+
+   try:
+       kx.parse("line-lgo-grdi")
+   except kx.SpecError as e:
+       [(p.token, p.start, p.hints) for p in e.problems]
+       # [('lgo', 5, ('legout', 'leg')), ('grdi', 9, ('grid', 'imgrid'))]
+
 Themes
 ------
 

@@ -2,7 +2,7 @@
 import difflib
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Any, NamedTuple
+from typing import Any, NamedTuple, Literal
 
 from ._theme import styles
 
@@ -66,32 +66,79 @@ class Spec(NamedTuple):
         return self.slug
 
 
-def parse(spec: str | Spec) -> Spec:
-    """Split 'kind-theme-flag-...' into Spec(kind, theme, flags). Strict: no guessing, but hints."""
-    if isinstance(spec, Spec):
-        return spec
-    toks = spec.split("-")
+class Problem(NamedTuple):
+    """One thing wrong with a spec; spec[start:end] is the token it is about."""
+    code: Literal["unknown", "empty", "two-kinds", "two-themes", "wrong-kind", "exclusive"]
+    token: str
+    start: int
+    end: int
+    message: str
+    hints: tuple[str, ...] = ()
+
+
+class SpecError(ValueError):
+    """A spec kx.parse cannot read. `spec` is the string and `problems` lists everything wrong with it, each with
+    `code`, `token`, `start` and `end` (offsets into the spec), `message` and `hints` (tokens to use instead)."""
+
+    def __init__(self, spec: str, problems: list[Problem]) -> None:
+        unknown = [p for p in problems if p.code in ("unknown", "empty")]
+        super().__init__(_unknown([(p.token, p.hints) for p in unknown]) if unknown else problems[0].message)
+        self.spec = spec
+        self.problems = problems
+
+    def __reduce__(self) -> tuple:
+        return type(self), (self.spec, self.problems)
+
+
+def _unknown(bad: list[tuple[str, tuple[str, ...]]]) -> str:
+    """The message for tokens that mean nothing, from (token, hints) pairs."""
+    hints = [" or ".join(map(repr, sorted(close))) + f" for {t!r}" for t, close in bad if close]
+    hint = f" Did you mean {', '.join(hints)}?" if hints else ""
+    if any(not t for t, _ in bad):
+        hint += " An empty token means a '-' too many."
+    return f"unknown tokens: {[t for t, _ in bad]}.{hint} Run kx.grammar() to see valid ones."
+
+
+def problems(spec: str) -> list[Problem]:
+    """Everything wrong with a spec, in the order parse checks: unknown tokens, kinds, themes, flags of another
+    kind, flags that do not go together. An empty list means parse reads it."""
+    toks, at = [], 0
+    for t in spec.split("-"):
+        toks.append((t, at, at + len(t)))
+        at += len(t) + 1
     themes, flags = set(styles()), all_flags()
     valid = KINDS.keys() | flags | themes
-    unknown = [t for t in toks if t not in valid]
-    if unknown:
-        hints = [" or ".join(map(repr, sorted(close))) + f" for {t!r}"
-                 for t in unknown if (close := difflib.get_close_matches(t, valid, n=2))]
-        hint = f" Did you mean {', '.join(hints)}?" if hints else ""
-        if "" in unknown:
-            hint += " An empty token means a '-' too many."
-        raise ValueError(f"unknown tokens: {unknown}.{hint} Run kx.grammar() to see valid ones.")
-    kinds = [t for t in toks if t in KINDS]
-    picked = [t for t in toks if t in themes]
-    if len(kinds) > 1:
-        raise ValueError(f"spec {spec!r} has more than one kind: {kinds}")
-    if len(picked) > 1:
-        raise ValueError(f"spec {spec!r} has more than one theme: {picked}")
-    kind = (kinds or ["line"])[0]
-    for flag in sorted(set(toks) & (flags - COMMON_FLAGS - KINDS[kind].flags)):
-        owners = sorted(k.name for k in KINDS.values() if flag in k.flags)
-        raise ValueError(f"flag {flag!r} only works with kind {owners}, not {kind!r}")
+    out = []
+    for tok in toks:
+        if tok[0] not in valid:
+            close = tuple(difflib.get_close_matches(tok[0], valid, n=2))
+            out.append(Problem("unknown" if tok[0] else "empty", *tok, _unknown([(tok[0], close)]), close))
+    kinds = [tok for tok in toks if tok[0] in KINDS]
+    picked = [tok for tok in toks if tok[0] in themes]
+    for what, found in (("kind", kinds), ("theme", picked)):
+        message = f"spec {spec!r} has more than one {what}: {[t for t, *_ in found]}"
+        out += [Problem(f"two-{what}s", *tok, message) for tok in found[1:]]
+    if kinds or not any(p.code == "unknown" for p in out):
+        names = [t for t, *_ in kinds] or ["line"]
+        wrong = flags - COMMON_FLAGS.union(*(KINDS[n].flags for n in names))
+        for tok in sorted(tok for tok in toks if tok[0] in wrong):
+            owners = sorted(k.name for k in KINDS.values() if tok[0] in k.flags)
+            out.append(Problem("wrong-kind", *tok, f"flag {tok[0]!r} only works with kind {owners}, not {names[0]!r}"))
+    first = {tok[0]: tok for tok in reversed(toks)}
     for group in EXCLUSIVE:
-        if len(both := sorted(group & set(toks))) > 1:
-            raise ValueError(f"flags {both} do not go together; pick one")
-    return Spec(kind, (picked or [None])[0], frozenset(toks) & flags)
+        both = sorted(group & first.keys())
+        message = f"flags {both} do not go together; pick one"
+        out += [Problem("exclusive", *tok, message) for tok in sorted((first[t] for t in both), key=lambda t: t[1])[1:]]
+    return out
+
+
+def parse(spec: str | Spec) -> Spec:
+    """Split 'kind-theme-flag-...' into Spec(kind, theme, flags). Strict: no guessing, but hints. A spec it cannot
+    read raises kx.SpecError, a ValueError that says which tokens are wrong."""
+    if isinstance(spec, Spec):
+        return spec
+    if found := problems(spec):
+        raise SpecError(spec, found)
+    toks, themes = set(spec.split("-")), set(styles())
+    kind = next(iter(toks & KINDS.keys()), "line")
+    return Spec(kind, next(iter(toks & themes), None), frozenset(toks & all_flags()))
