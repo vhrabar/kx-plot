@@ -44,13 +44,13 @@ def _check_labelled(name: str) -> Any:
     return check
 
 
-@kind("imgrid", needs_y=False, panels=True, check=_check_labelled("imgrid"))
+@kind("imgrid",
+      keywords={"n": "how many random images: per class with labels (6), else in all (16)", "seed": None, "idx": None,
+                "cols": None}, needs_y=False, check=_check_labelled("imgrid"), panels=True)
 def imgrid(ax: Axes, x: Any, y: ArrayLike | None, z: None, flags: set[str], n: int | None = None, seed: int = 0,
            idx: list[int] | None = None, cols: int | None = None, **kw: Any) -> np.ndarray:
-    """Sample images: with labels (y), one row per class of n= random images (6), the class at the left;
-    without, a grid of n= random images (16). idx= shows those images instead, titled with their labels.
-    seed= picks the same images each time; only the images shown are read. Returns their panels.
-    kw: ax.imshow."""
+    """Sample images: with labels (y), one row per class, the class at the left; without, a grid. The images at idx= are
+    titled with their labels. Only the images shown are read. Returns their panels. kw: ax.imshow."""
     total = count(x)
     if y is not None and np.size(y) != total:
         raise ValueError(f"there are {total} images but {np.size(y)} labels")
@@ -99,13 +99,13 @@ def _classes(x: Any, y: ArrayLike | None) -> tuple[list[str], list[np.ndarray]]:
     return names, [np.flatnonzero(m) for m in masks]
 
 
-@kind("meanimg", flags=("std",), needs_y=False, panels=True, check=_check_labelled("meanimg"))
+@kind("meanimg",
+      flags={"std": "how much each pixel varies instead of the mean, the channels averaged, on one colour scale"},
+      keywords=("cols",), needs_y=False, check=_check_labelled("meanimg"), panels=True)
 def meanimg(ax: Axes, x: Any, y: ArrayLike | None, z: None, flags: set[str], cols: int | None = None,
             **kw: Any) -> np.ndarray:
-    """The mean image of each class (y), or of all images without labels, titled with the class and its count.
-    Sizes that differ are brought to the most common one (nearest neighbour). std = how much each pixel varies
-    instead, the channels averaged, on one colour scale for every class with one colorbar. Up to 8 a row (cols=).
-    kw: ax.imshow."""
+    """The mean image of each class (y), or of all images without labels, titled with the class and its count, up to 8 a
+    row. Sizes that differ are brought to the most common one (nearest neighbour). kw: ax.imshow."""
     names, groups = _classes(x, y)
     stats, _ = moments(x, groups)
     cols = min(len(names), cols or 8)
@@ -126,12 +126,12 @@ def meanimg(ax: Axes, x: Any, y: ArrayLike | None, z: None, flags: set[str], col
     return axs
 
 
-@kind("colorhist", flags=("hsv", "map"), needs_y=False, panels=True, check=_check_labelled("colorhist"))
+@kind("colorhist", flags=("hsv", "map"), keywords={"bins": "how many bins over 0..1"}, needs_y=False,
+      check=_check_labelled("colorhist"), panels=True)
 def colorhist(ax: Axes, x: Any, y: ArrayLike | None, z: None, flags: set[str], bins: int = 32,
               **kw: Any) -> np.ndarray:
-    """How the pixel values are spread in each class (y): one panel per channel (red, green, blue; grey images
-    one), one line per class, each the class's average share of pixels in bins= bins (32) over 0..1.
-    hsv = hue, saturation and value instead; map = a class x value heat map per channel, on one colour scale.
+    """How the pixel values are spread in each class (y): one panel per channel (red, green, blue; grey images one), one
+    line per class, each the class's average share of pixels in a bin.
     kw: the lines (ax.plot) or the heat maps (ax.imshow)."""
     if bins < 2:
         raise ValueError(f"bins= needs at least 2 bins, got {bins}")
@@ -189,12 +189,12 @@ def _picks(x: Any, n: int | None, seed: int, idx: list[int] | None, default: int
     return sorted(int(i) for i in np.random.default_rng(seed).choice(total, min(n or default, total), replace=False))
 
 
-@kind("imhist", flags=("hsv",), needs_y=False, panels=True, check=_check_labelled("imhist"))
+@kind("imhist", flags=("hsv",), keywords={"n": None, "seed": None, "idx": None, "bins": "how many bins over 0..1"},
+      needs_y=False, check=_check_labelled("imhist"), panels=True)
 def imhist(ax: Axes, x: Any, y: ArrayLike | None, z: None, flags: set[str], n: int | None = None, seed: int = 0,
            idx: list[int] | None = None, bins: int = 64, **kw: Any) -> np.ndarray:
-    """Images beside their histograms, one row each: the image, then the share of its pixels in bins= bins (64)
-    per channel, each line in its channel's colour (grey: one line). hsv = hue, saturation and value instead.
-    Shows the images at idx=, or n= random ones (4, seed=); labels (y) title them. Returns the panels, image and
+    """Images beside their histograms, one row each: the image, then the share of its pixels in each bin per channel,
+    each line in its channel's colour (grey: one line). Labels (y) title them. Returns the panels, image and
     histogram for each row. kw: the histogram lines (ax.plot)."""
     if bins < 2:
         raise ValueError(f"bins= needs at least 2 bins, got {bins}")
@@ -246,13 +246,13 @@ def iou(a: np.ndarray, b: np.ndarray) -> float:
     return float(np.logical_and(a, b).sum() / union) if union else 1.0
 
 
-@kind("segmask", panels=True)
+@kind("segmask", keywords=("n", "seed", "idx"), panels=True)
 def segmask(ax: Axes, x: Any, y: Any, z: Any | None, flags: set[str], n: int | None = None, seed: int = 0,
             idx: list[int] | None = None, **kw: Any) -> np.ndarray:
-    """Segmentation masks (y) with their images (x), one row each: the image, the mask, and the image with the
-    mask shaded and outlined. z = predicted masks, a second dashed outline, with the IoU in the row's title.
+    """Segmentation masks (y) with their images (x), one row each: the image, the mask, and the image with the mask
+    shaded and outlined. z = predicted masks, a second dashed outline, with the IoU in the row's title.
     Masks: bool, integers (non-zero is inside) or floats (above 0.5), resized to their image if they differ.
-    Shows the images at idx=, or n= random ones (4, seed=). kw: the outlines (ax.contour)."""
+    kw: the outlines (ax.contour)."""
     total = count(x)
     for what, v in (("masks", y), ("predicted masks", z)):
         if v is not None and count(v) != total:
@@ -299,13 +299,13 @@ def segmask(ax: Axes, x: Any, y: Any, z: Any | None, flags: set[str], n: int | N
     return grid.ravel()
 
 
-@kind("saliency", panels=True)
+@kind("saliency", keywords=("n", "seed", "idx", "alpha"), panels=True)
 def saliency(ax: Axes, x: Any, y: Any, z: ArrayLike | None, flags: set[str], n: int | None = None, seed: int = 0,
              idx: list[int] | None = None, alpha: float = 0.5, **kw: Any) -> np.ndarray:
-    """Saliency maps (y: Grad-CAM or any per-pixel score, computed elsewhere) over their images (x), one row each:
-    the image, then the image with the map on top (alpha=, 0.5), each map scaled to 0..1 and smoothed up to its
-    image's size (bilinear), with one colorbar. z = a caption per image (say the predicted class).
-    Shows the images at idx=, or n= random ones (4, seed=). kw: the maps (ax.imshow), e.g. cmap='jet'."""
+    """Saliency maps (y: Grad-CAM or any per-pixel score, computed elsewhere) over their images (x), one row each: the
+    image, then the image with the map on top, each map scaled to 0..1 and smoothed up to its image's size
+    (bilinear), with one colorbar. z = a caption per image (say the predicted class).
+    kw: the maps (ax.imshow), e.g. cmap='jet'."""
     total = count(x)
     if count(y) != total:
         raise ValueError(f"there are {total} images but {count(y)} maps")
@@ -361,13 +361,12 @@ def _predicted(y: ArrayLike, z: Any) -> tuple[np.ndarray, np.ndarray | None]:
     return np.asarray(names, dtype=object)[scores.argmax(axis=1)], scores.max(axis=1)
 
 
-@kind("miscls", panels=True)
+@kind("miscls", keywords={"n": "how many mistakes to show", "seed": None, "cols": None}, panels=True)
 def miscls(ax: Axes, x: Any, y: ArrayLike, z: Any, flags: set[str], n: int = 16, seed: int = 0,
            cols: int | None = None, **kw: Any) -> np.ndarray:
     """The images a model got wrong: kx.plot(images, y_true, y_pred, 'miscls'), each captioned 'true → predicted'.
-    z: predicted labels (n= random mistakes, 16, seed=), or a 2-D score with a column per class: the most
-    confident mistakes first, with the confidence in the caption. No mistakes: a note says so.
-    kw: ax.imshow."""
+    z: predicted labels, for random mistakes, or a 2-D score with a column per class: the most confident mistakes first,
+    with the confidence in the caption. No mistakes: a note says so. kw: ax.imshow."""
     if z is None:
         raise ValueError("kind 'miscls' needs the predictions as z: kx.plot(images, y_true, y_pred, 'miscls')")
     total = count(x)

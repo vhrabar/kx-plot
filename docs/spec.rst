@@ -66,30 +66,7 @@ Common flags
 
 These work with every kind; each kind's page lists the flags of its own.
 
-.. list-table::
-   :header-rows: 1
-   :widths: 1 4
-
-   * - Flag
-     - Effect
-   * - ``grid``
-     - grid lines
-   * - ``leg`` / ``legout``
-     - legend inside / outside the axes
-   * - ``tight``
-     - tight layout
-   * - ``rot`` / ``wrap``
-     - rotate / wrap long tick labels
-   * - ``logx`` ``logy`` ``logxy`` ``symlogy``
-     - log scales
-   * - ``zero``
-     - stretch the value axis to include 0
-   * - ``eq``
-     - equal aspect
-   * - ``pct`` / ``si``
-     - percent / SI-prefix tick labels
-   * - ``facet``
-     - one panel per value of ``facet=``
+.. include:: kinds/_flags.rst
 
 Some flags ask for opposite things. Use at most one from each group, or kx.plot raises an error:
 

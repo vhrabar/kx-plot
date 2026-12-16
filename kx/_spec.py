@@ -1,15 +1,84 @@
 """Spec grammar (kind-theme-flag-flag-...) and the registry of kinds."""
 import difflib
-from collections.abc import Callable, Iterable
+import inspect
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from typing import Any, Literal, NamedTuple
 
 from . import _theme
 from ._deprecate import warn
 
-# handled by kx.plot for every kind
-COMMON_FLAGS = {"grid", "leg", "legout", "tight", "rot", "wrap",
-                "logx", "logy", "logxy", "symlogy", "zero", "eq", "pct", "si", "facet"}
+# what each flag does; the first group is handled by kx.plot for every kind
+COMMON = {
+    "grid": "grid lines",
+    "leg": "a legend inside the axes",
+    "legout": "a legend to the right of the axes",
+    "tight": "a tight layout, so that no label is cut off",
+    "rot": "the x tick labels turned by 45°",
+    "wrap": "long tick labels broken into lines",
+    "logx": "a log x axis",
+    "logy": "a log y axis",
+    "logxy": "both axes log",
+    "symlogy": "a y axis that is log away from 0 and linear around it, for values of both signs",
+    "zero": "the value axis stretched to include 0",
+    "eq": "equal aspect: a unit is as long on x as on y",
+    "pct": "the value axis in percent: 0.25 is 25%",
+    "si": "the value axis with SI prefixes: 1500 is 1.5k",
+    "facet": "one panel per value of facet=",
+}
+COMMON_FLAGS = set(COMMON)
+# the rest belong to the kinds that list them; a kind where one means something else gives its own text
+FLAGS = {
+    **COMMON,
+    "all": "the columns without missing values too",
+    "ann": "the value written on each mark",
+    "best": "a dashed line at the best x",
+    "ci": "the mean of the rows at each x, with its bootstrap 95% interval as a band",
+    "corr": "the correlations of the numeric columns, on a ±1 scale",
+    "cum": "cumulative outlines; with norm, the CDF",
+    "date": "x read as dates",
+    "diag": "a dashed y = x line",
+    "endlab": "each line's name at its right end instead of a legend",
+    "fit": "a least-squares line with its slope and R² in the legend, one per group with a categorical z",
+    "hsv": "hue, saturation and value instead of red, green and blue",
+    "logc": "a log colour scale",
+    "map": "a class x value heat map per channel instead of lines",
+    "mean": "a dashed line at each series' mean",
+    "median": "a dotted line at each series' median",
+    "mk": "a marker on every point",
+    "nocb": "no colorbar",
+    "norm": "shares instead of counts",
+    "paired": "a faint line joining each fold across the models, so a fold hard for every model stands apart",
+    "partial": "the partial autocorrelation: each lag with the shorter lags taken out, in a flat ±1.96 / √n band",
+    "raw": "the values as they are, for columns in one unit",
+    "sig": "Kruskal-Wallis p in the corner, and brackets with stars over the pairs that differ (with ann, their p)",
+    "sort": "largest first",
+    "stack": "the series on top of each other",
+    "std": "the standard deviation instead",
+    "sum": "the total instead of the mean, for counts such as sales",
+    "sym": "colours symmetric around 0",
+    "week": "across the weekdays, Mon to Sun, instead of the months",
+}
+# what each keyword of a kind's draw function does, in the same way; the default is in its signature
+KEYWORDS = {
+    "alpha": "how opaque the map is, 0 to 1",
+    "bins": "how many bins",
+    "cols": "images per row",
+    "columns": "the columns to show, in this order (at most 8)",
+    "fmt": "the format of the ann text, such as '{:.0%}'",
+    "hole": "the hole's share of the radius",
+    "idx": "the positions of the images to show, instead of n= random ones",
+    "jitter": "the half-width of the sideways spread",
+    "lags": "how many lags to draw; min(40, n // 2 - 1) if not given",
+    "method": "how clusters are joined: single, complete, average or ward",
+    "metric": "the name of the scores, on the x label; higher is better unless it says loss or error",
+    "n": "how many random images to show (4)",
+    "n_boot": "how many bootstrap resamples the interval takes (1000)",
+    "overlap": "the tallest ridge's height in rows",
+    "pos": "the positive label; if not given 1 or True, else the later of the two labels in sorted order",
+    "seed": "the random seed (0); the same one gives the same plot",
+    "top": "how many categories to keep; the smallest past them fold into 'other'",
+}
 # pairs that ask for opposite things
 EXCLUSIVE = ({"logy", "logxy", "symlogy"}, {"logx", "logxy"}, {"zero", "logy"}, {"zero", "logxy"},
              {"pct", "si"}, {"sym", "logc"}, {"corr", "logc"},
@@ -18,13 +87,20 @@ EXCLUSIVE = ({"logy", "logxy", "symlogy"}, {"logx", "logxy"}, {"zero", "logy"}, 
 ALIASES = {"sd": "std"}
 
 
+class Keyword(NamedTuple):
+    """A keyword of a kind's draw function, for kx.plot(..., name=)."""
+    name: str
+    default: Any
+    text: str
+
+
 @dataclass(frozen=True)
 class Kind:
     """A plot kind: draw(ax, x, y, z, flags) plus what kx.plot checks before drawing."""
     name: str
     draw: Callable[..., None]
-    # kind-specific flags, on top of COMMON_FLAGS
-    flags: frozenset[str]
+    # kind-specific flags, on top of COMMON_FLAGS, each with what it does
+    flags: dict[str, str]
     needs_y: bool
     # check(y, z, flags) raises on bad input
     check: Callable[[Any, Any, set[str]], None] | None
@@ -38,22 +114,46 @@ class Kind:
     panels: bool = False
     # draw needs this projection ("polar"); kx.plot swaps ax for one
     projection: str | None = None
+    # the keywords draw takes by name; any other goes to matplotlib
+    keywords: tuple[Keyword, ...] = ()
+
+    @property
+    def doc(self) -> str:
+        """What the kind draws, the docstring of its draw function."""
+        return inspect.getdoc(self.draw) or ""
 
 
 KINDS: dict[str, Kind] = {}
 
 
-def kind(name: str, flags: tuple[str, ...] = (), needs_y: bool = True,
+Texts = Iterable[str] | Mapping[str, str | None]
+
+
+def _texts(names: Texts, general: dict[str, str], what: str) -> dict[str, str]:
+    """Each name with its text: the kind's own, or the general one for a name listed alone or with None."""
+    own = names if isinstance(names, Mapping) else dict.fromkeys(names)
+    missing = [n for n, text in own.items() if not (text or general.get(n))]
+    if missing:
+        raise ValueError(f"{what} {missing} have no text; describe them in kx._spec.{what.upper()}")
+    return {n: text or general[n] for n, text in own.items()}
+
+
+def kind(name: str, flags: Texts = (), needs_y: bool = True,
          check: Callable[[Any, Any, set[str]], None] | None = None, takes_by: bool = False,
          value_axis: str = "y", table: bool = False, panels: bool = False,
-         projection: str | None = None) -> Callable:
+         projection: str | None = None, keywords: Texts = ()) -> Callable:
     """Decorator that registers a draw function as kind `name`. table=True: x is the whole DataFrame.
-    panels=True: draw returns the axes it split ax into. projection='polar': draw gets polar axes."""
+    panels=True: draw returns the axes it split ax into. projection='polar': draw gets polar axes.
+    flags and keywords name what the kind takes; a dict gives its own text for those that differ from FLAGS and
+    KEYWORDS, None keeps the general one."""
     def register(draw: Callable[..., None]) -> Callable[..., None]:
         if name in KINDS or name in COMMON_FLAGS or "-" in name:
             raise ValueError(f"kind name {name!r} is taken or has a '-'")
-        KINDS[name] = Kind(name, draw, frozenset(flags), needs_y and not table, check, takes_by, value_axis, table,
-                           panels, projection)
+        params = inspect.signature(draw).parameters
+        KINDS[name] = Kind(name, draw, _texts(flags, FLAGS, "flags"), needs_y and not table, check, takes_by,
+                           value_axis, table, panels, projection,
+                           tuple(Keyword(k, params[k].default, text)
+                                 for k, text in _texts(keywords, KEYWORDS, "keywords").items()))
         return draw
     return register
 

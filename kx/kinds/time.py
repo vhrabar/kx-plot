@@ -118,16 +118,15 @@ def _lags(lags: Any, n: int) -> int:
     return int(lags)
 
 
-@kind("acf", flags=("partial",), needs_y=False, check=_one_series)
+@kind("acf", flags=("partial",), keywords=("lags",), needs_y=False, check=_one_series)
 def acf(ax: Axes, x: ArrayLike, y: ArrayLike | None, z: None, flags: set[str], lags: int | None = None,
         **kw: Any) -> None:
-    """Autocorrelation: how closely each value follows the value lags steps before it, as a stem per lag from 1 to
-    lags= (min(40, n // 2 - 1)). The shaded band is where 95% of the stems of a series with no autocorrelation
-    fall, so a stem outside it is unlikely to be chance; it is Bartlett's band, widening with the lag, as
-    statsmodels draws it. kx.plot(values, 'acf'), or kx.plot(dates, values, 'acf') to sort the values by date
-    first. The values must be evenly spaced, with no gaps.
-    partial = the partial autocorrelation (Durbin-Levinson), each lag with the shorter lags taken out, which shows
-    how many lags an autoregressive model needs; its band is a flat ±1.96 / √n. kw: the dots (ax.plot)."""
+    """Autocorrelation: how closely each value follows the value some steps before it, as a stem per lag from 1 up. The
+    shaded band is where 95% of the stems of a series with no autocorrelation fall, so a stem outside it is unlikely
+    to be chance; it is Bartlett's band, widening with the lag, as statsmodels draws it.
+    kx.plot(values, 'acf'), or kx.plot(dates, values, 'acf') to sort the values by date first. The values must be evenly
+    spaced, with no gaps. partial shows how many lags an autoregressive model needs.
+    kw: the dots (ax.plot)."""
     values, series = _in_time_order(x, y, "acf")
     n = len(values)
     lags = _lags(lags, n)
@@ -155,11 +154,9 @@ def acf(ax: Axes, x: ArrayLike, y: ArrayLike | None, z: None, flags: set[str], l
 
 @kind("season", flags=("week", "sum", "mk", "endlab"), check=_one_series)
 def season(ax: Axes, x: ArrayLike, y: ArrayLike, z: None, flags: set[str], **kw: Any) -> None:
-    """One line per year across the months, Jan to Dec, at the mean of that year's values in each month: the
-    years side by side at the same time of year. kx.plot(dates, values, 'season'). Missing values are left out,
-    and a month with none leaves a gap, so a year that starts mid-way draws only its months.
-    week = across the weekdays, Mon to Sun, sum = the total instead of the mean (for counts, such as sales),
-    mk = a marker on every point, endlab = each year's name at its line's end instead of a legend. kw: ax.plot."""
+    """One line per year across the months, Jan to Dec, at the mean of that year's values in each month: the years side
+    by side at the same time of year. kx.plot(dates, values, 'season'). Missing values are left out, and a month with
+    none leaves a gap, so a year that starts mid-way draws only its months. kw: ax.plot."""
     t, v = _dated(x, y, "season")
     names = WEEKDAYS if "week" in flags else MONTHS
     years = t.dt.year().to_numpy().astype(int)
@@ -230,11 +227,10 @@ def _month_borders(ax: Axes, first: np.datetime64, start: int) -> list[float]:
 
 @kind("calendar", flags=("sum", *COLOUR), check=_one_series, panels=True)
 def calendar(ax: Axes, x: ArrayLike, y: ArrayLike, z: None, flags: set[str], **kw: Any) -> np.ndarray:
-    """A heat map of days, one panel per year: a column per week, Mon to Sun down it, each day coloured by its
-    value. kx.plot(dates, values, 'calendar'). Days of the year with no value are grey, so a gap shows; many values
-    on one day are averaged. The years share one colour scale and one colorbar, and thin lines mark the months.
-    sum = the total of each day instead of the mean (for counts, such as sales), nocb = no colorbar,
-    sym = colours symmetric around 0, logc = log colour scale. Returns a panel per year. kw: ax.imshow."""
+    """A heat map of days, one panel per year: a column per week, Mon to Sun down it, each day coloured by its value.
+    kx.plot(dates, values, 'calendar'). Days of the year with no value are grey, so a gap shows; many values on one
+    day are averaged. The years share one colour scale and one colorbar, and thin lines mark the months. Returns a
+    panel per year. kw: ax.imshow."""
     t, v = _dated(x, y, "calendar")
     days, where = np.unique(_days(t), return_inverse=True)
     total, count = np.bincount(where, weights=v), np.bincount(where)

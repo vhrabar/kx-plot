@@ -52,7 +52,9 @@ def _need(series: list[tuple[np.ndarray, str]], kind: str, distinct: int) -> Non
 
 
 # mark each series' mean / median; ann writes the value
-STATS = ("mean", "median", "ann")
+STATS = {"mean": None, "median": None, "ann": "the value on each mean or median line"}
+# the flags of box, violin and strip, which have their values going up
+SUMMARY = {"mean": "a diamond at each mean", "ann": "the median (and with mean, the mean) as text"}
 
 
 def _check_stats(y: ArrayLike, z: ArrayLike | None, flags: set[str]) -> None:
@@ -74,14 +76,14 @@ def _vlines(ax: Axes, series: list[tuple[np.ndarray, str]], flags: set[str]) -> 
                             color=f"C{i}", fontsize="small")
 
 
-@kind("hist", flags=("stack", "norm", "cum", *STATS), needs_y=False, check=_check_stats)
-def hist(ax: Axes, x: ArrayLike, y: ArrayLike | None, z: ArrayLike | None, flags: set[str], **kw: Any) -> None:
-    """Up to three distributions x, y, z on the same 30 bins, overlaid.
-    stack = on top of each other, norm = density (area 1), cum = cumulative outlines (with norm: the CDF).
-    mean / median = dashed / dotted line at each series' mean / median, ann = with its value.
-    kw: ax.hist; bins= (a count, edges or a numpy rule like 'auto') replaces the 30 shared bins."""
+@kind("hist", flags={"stack": None, "norm": "density: each series has area 1", "cum": None, **STATS},
+      keywords={"bins": "a count, edges or a numpy rule such as 'auto', shared by the series"}, needs_y=False,
+      check=_check_stats)
+def hist(ax: Axes, x: ArrayLike, y: ArrayLike | None, z: ArrayLike | None, flags: set[str],
+         bins: int | str | ArrayLike = 30, **kw: Any) -> None:
+    """Up to three distributions x, y, z on the same bins, overlaid. kw: ax.hist."""
     series = _series(x, y, z)
-    edges = np.histogram_bin_edges(np.concatenate([v for v, _ in series]), bins=kw.pop("bins", 30))
+    edges = np.histogram_bin_edges(np.concatenate([v for v, _ in series]), bins=bins)
     _hist(ax, series, edges, flags, **kw)
     _vlines(ax, series, flags)
 
@@ -140,16 +142,16 @@ def kde(ax: Axes, x: ArrayLike, y: ArrayLike | None, z: ArrayLike | None, flags:
         ax.legend(title=label(by, "by"))
 
 
-@kind("ridge", flags=("mean", "median"), needs_y=False, takes_by=True)
+@kind("ridge", flags={"mean": "a dashed mark under each curve at its mean",
+                      "median": "a dotted mark under each curve at its median"}, keywords=("overlap",), needs_y=False,
+      takes_by=True)
 def ridge(ax: Axes, x: ArrayLike, y: ArrayLike | None, z: ArrayLike | None, flags: set[str],
-          by: ArrayLike | None = None, **kw: Any) -> None:
+          by: ArrayLike | None = None, overlap: float = 1.5, **kw: Any) -> None:
     """Density curves of x, y, z stacked top to bottom, each on its own baseline (a ridgeline).
     by= splits x into one ridge per group. All ridges share one height scale, so they compare like kde.
-    mean / median = a dashed / dotted mark under each curve.
-    kw: the curves (ax.plot); overlap= is the tallest ridge's height in rows, 1.5 by default."""
+    kw: the curves (ax.plot)."""
     series = _split(x, y, z, by)
     _need(series, "ridge", 2)
-    overlap = kw.pop("overlap", 1.5)
     grid, curves = _densities(series)
     scale = overlap / max(d.max() for d in curves)
     ink = plt.rcParams["text.color"]
@@ -252,13 +254,11 @@ def _significance(ax: Axes, series: list[tuple[np.ndarray, str]], flags: set[str
             fontsize="small", color=plt.rcParams["text.color"])
 
 
-@kind("box", flags=("mean", "ann", "sig"), needs_y=False, takes_by=True, check=_check_sig)
+@kind("box", flags={**SUMMARY, "sig": None}, needs_y=False, takes_by=True, check=_check_sig)
 def box(ax: Axes, x: ArrayLike, y: ArrayLike | None, z: ArrayLike | None, flags: set[str],
         by: ArrayLike | None = None, **kw: Any) -> None:
     """Box plots of x, y, z side by side: median, quartile box, whiskers to 1.5 IQR, outliers as points.
-    by= splits x into one box per group. mean = a diamond at the mean, ann = the median (and mean) as text.
-    sig = Kruskal-Wallis p in the corner and brackets with stars over the pairs that differ (ann: their p).
-    kw: ax.boxplot, e.g. showfliers=False, widths=0.3."""
+    by= splits x into one box per group. kw: ax.boxplot, e.g. showfliers=False, widths=0.3."""
     series = _split(x, y, z, by)
     _need(series, "box", 1)
     # whiskers and medians in the theme's ink, not black on dark
@@ -275,13 +275,11 @@ def box(ax: Axes, x: ArrayLike, y: ArrayLike | None, z: ArrayLike | None, flags:
         _significance(ax, series, flags)
 
 
-@kind("violin", flags=("mean", "ann", "sig"), needs_y=False, takes_by=True, check=_check_sig)
+@kind("violin", flags={**SUMMARY, "sig": None}, needs_y=False, takes_by=True, check=_check_sig)
 def violin(ax: Axes, x: ArrayLike, y: ArrayLike | None, z: ArrayLike | None, flags: set[str],
            by: ArrayLike | None = None, **kw: Any) -> None:
     """Violin plots of x, y, z side by side: a mirrored KDE with the median and quartiles marked.
-    by= splits x into one violin per group. mean = a diamond at the mean, ann = the median (and mean) as text.
-    sig = Kruskal-Wallis p in the corner and brackets with stars over the pairs that differ (ann: their p).
-    kw: ax.violinplot, e.g. widths=0.5."""
+    by= splits x into one violin per group. kw: ax.violinplot, e.g. widths=0.5."""
     series = _split(x, y, z, by)
     _need(series, "violin", 2)
     values = [v for v, _ in series]
@@ -298,15 +296,13 @@ def violin(ax: Axes, x: ArrayLike, y: ArrayLike | None, z: ArrayLike | None, fla
         _significance(ax, series, flags)
 
 
-@kind("strip", flags=("mean", "ann"), needs_y=False, takes_by=True)
+@kind("strip", flags=SUMMARY, keywords=("jitter",), needs_y=False, takes_by=True)
 def strip(ax: Axes, x: ArrayLike, y: ArrayLike | None, z: ArrayLike | None, flags: set[str],
-          by: ArrayLike | None = None, **kw: Any) -> None:
+          by: ArrayLike | None = None, jitter: float = 0.15, **kw: Any) -> None:
     """Every value as a point, one column per x, y, z, jittered sideways so ties stay visible.
-    by= splits x into one column per group. mean = a diamond at the mean, ann = the median (and mean) as text.
-    kw: ax.scatter; jitter= is the half-width of the sideways spread, 0.15 by default."""
+    by= splits x into one column per group. kw: ax.scatter."""
     series = _split(x, y, z, by)
     _need(series, "strip", 1)
-    jitter = kw.pop("jitter", 0.15)
     # the same data always gets the same picture
     rng = np.random.default_rng(0)
     size = 0.5 * plt.rcParams["lines.markersize"] ** 2
@@ -316,12 +312,13 @@ def strip(ax: Axes, x: ArrayLike, y: ArrayLike | None, z: ArrayLike | None, flag
     _per_group(ax, series, flags, by)
 
 
-@kind("errbar", flags=("ann", "sig", "std"), needs_y=False, takes_by=True, check=_check_sig)
+@kind("errbar", flags={"ann": "the mean beside each dot", "sig": None,
+                       "std": "the mean ± one standard deviation instead of the bootstrap interval"},
+      keywords=("n_boot", "seed"), needs_y=False, takes_by=True, check=_check_sig)
 def errbar(ax: Axes, x: ArrayLike, y: ArrayLike | None, z: ArrayLike | None, flags: set[str],
            by: ArrayLike | None = None, n_boot: int | None = None, seed: int | None = None, **kw: Any) -> None:
-    """The mean of x, y, z (or of each by= group) as a dot, with its bootstrap 95% interval as a line with caps
-    (n_boot= resamples, 1000; seed=, 0). std = mean ± one standard deviation instead, no bootstrap.
-    ann = the mean beside each dot, sig = Kruskal-Wallis p and pairwise stars as for box. kw: ax.errorbar."""
+    """The mean of x, y, z (or of each by= group) as a dot, with its bootstrap 95% interval as a line with caps.
+    kw: ax.errorbar."""
     if "std" in flags and (n_boot is not None or seed is not None):
         raise ValueError("n_boot= and seed= set the bootstrap, which std does not use")
     series = _split(x, y, z, by)

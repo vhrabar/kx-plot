@@ -20,6 +20,11 @@ from .._util import COLOUR, categories, colorbar, diagonal, endlabels, ink, labe
 
 # flags of the kinds that draw lines against x
 LINES = ("date", "mk", "endlab")
+# the flags of bar and barh
+BARS = {"stack": "z on top of y", "sort": "largest first, by y, or by the total with stack",
+        "ann": "the value on each bar",
+        "ci": "a bar per category at the mean of its rows, with a bootstrap 95% interval as an error bar"}
+COUNT_NORM = "shares instead of counts: within each category with by= and stack, else within each group"
 
 
 def _mk(flags: set[str]) -> dict[str, str]:
@@ -97,20 +102,17 @@ def _lines(ax: Axes, x: ArrayLike, y: ArrayLike, z: ArrayLike | None, flags: set
         endlabels(ax)
 
 
-@kind("line", flags=(*LINES, "ci"))
+@kind("line", flags=(*LINES, "ci"), keywords=("n_boot", "seed"))
 def line(ax: Axes, x: ArrayLike, y: ArrayLike, z: ArrayLike | None, flags: set[str], n_boot: int | None = None,
          seed: int | None = None, **kw: Any) -> None:
-    """y and z against x. date = x as dates, mk = a marker on every point, endlab = each line's name at its
-    right end instead of a legend.
-    ci = the mean of y at each x with a bootstrap 95% interval as a band (n_boot= resamples, 1000; seed=, 0).
-    kw: ax.plot."""
+    """y and z against x. kw: ax.plot."""
     _lines(ax, x, y, z, flags, False, n_boot, seed, **kw)
 
 
-@kind("step", flags=(*LINES, "ci"))
+@kind("step", flags=(*LINES, "ci"), keywords=("n_boot", "seed"))
 def step(ax: Axes, x: ArrayLike, y: ArrayLike, z: ArrayLike | None, flags: set[str], n_boot: int | None = None,
          seed: int | None = None, **kw: Any) -> None:
-    """Like line, drawn as steps centred on each x; ci as for line, the band in steps too. kw: ax.step."""
+    """Like line, drawn as steps centred on each x, the band of ci in steps too. kw: ax.step."""
     _lines(ax, x, y, z, flags, True, n_boot, seed, **kw)
 
 
@@ -123,9 +125,9 @@ def _check_area(y: ArrayLike, z: ArrayLike | None, flags: set[str]) -> None:
         raise ValueError("flag 'endlab' labels the lines of an overlapping area; a stack ends in bands, not points")
 
 
-@kind("area", flags=("stack", "norm", *LINES), check=_check_area)
+@kind("area", flags={**dict.fromkeys(("stack", *LINES)), "norm": "a 100% stack"}, check=_check_area)
 def area(ax: Axes, x: ArrayLike, y: ArrayLike, z: ArrayLike | None, flags: set[str], **kw: Any) -> None:
-    """Filled y and z; stack = on top of each other, norm = 100% stack. kw: the fills (stackplot or fill_between)."""
+    """y and z as filled areas. kw: the fills (stackplot or fill_between)."""
     _no_text_gaps(x, "x")
     series = [(np.asarray(a, dtype=float), label(a, n)) for a, n in ((y, "y"), (z, "z")) if a is not None]
     if "norm" in flags:
@@ -188,10 +190,8 @@ def _fit(ax: Axes, x: ArrayLike, y: ArrayLike, **kw: Any) -> str | None:
 
 @kind("scatter", flags=("date", "diag", "fit", *COLOUR), check=_check_scatter)
 def scatter(ax: Axes, x: ArrayLike, y: ArrayLike, z: ArrayLike | None, flags: set[str], **kw: Any) -> None:
-    """y against x; z becomes a colorbar (numbers) or a legend (categories).
-    Numeric z: nocb = no colorbar, sym = colours symmetric around 0, logc = log colour scale.
-    diag = a dashed y = x line, fit = a least-squares line with its slope and R² in the legend
-    (one per group with a categorical z). kw: ax.scatter."""
+    """y against x; z becomes a colorbar (numbers) or a legend (categories). nocb, sym and logc are for a numeric z.
+    kw: ax.scatter."""
     _no_text_gaps(x, "x")
     _no_text_gaps(y, "y")
     size = 0.5 * plt.rcParams["lines.markersize"] ** 2
@@ -221,13 +221,10 @@ def scatter(ax: Axes, x: ArrayLike, y: ArrayLike, z: ArrayLike | None, flags: se
         diagonal(ax, x, y, flags)
 
 
-@kind("bar", flags=("stack", "sort", "ann", "ci"))
+@kind("bar", flags=BARS, keywords=("n_boot", "seed"))
 def bar(ax: Axes, x: ArrayLike, y: ArrayLike, z: ArrayLike | None, flags: set[str],
         _horizontal: bool = False, n_boot: int | None = None, seed: int | None = None, **kw: Any) -> None:
-    """y and z grouped per category, x = category labels; stack = z on top of y.
-    sort = largest first (by y, or by the total with stack), ann = the value on each bar.
-    ci = one bar per category at the mean of its rows, with a bootstrap 95% interval as an error bar
-    (n_boot= resamples, 1000; seed=, 0); missing x values are a 'NaN' category, as in count.
+    """y and z grouped per category, x = category labels. With ci, missing x values are a 'NaN' category, as in count.
     kw: ax.bar (ax.barh); width= (height= for barh) is the space a category's bars fill, 0.8 by default."""
     n_boot, seed = _boot(flags, n_boot, seed)
     named = [(label(a, n), a) for a, n in ((y, "y"), (z, "z")) if a is not None]
@@ -309,12 +306,12 @@ def _check_count(y: ArrayLike, z: ArrayLike | None, flags: set[str]) -> None:
         raise ValueError("kind 'count' counts the categories of x; split them with by=, not y")
 
 
-@kind("count", flags=("stack", "sort", "ann", "norm"), needs_y=False, takes_by=True, check=_check_count)
+@kind("count", flags={"stack": "the by= groups on top of each other", "sort": "the most common first",
+                      "ann": "the count on each bar", "norm": COUNT_NORM}, needs_y=False, takes_by=True,
+      check=_check_count)
 def count(ax: Axes, x: ArrayLike, y: None, z: None, flags: set[str], by: ArrayLike | None = None,
           **kw: Any) -> None:
     """How often each category of x occurs, one bar per by= group; missing values count as 'NaN'.
-    stack = groups on top of each other, sort = most common first, ann = the count on each bar,
-    norm = shares instead of counts (within each category with by= and stack, else within each group).
     kw: ax.bar; width= is the space a category's bars fill, 0.8 by default."""
     cats, xs = _levels(x)
     groups, gs = _levels(by) if by is not None else (["count"], [np.ones(np.size(x), dtype=bool)])
@@ -335,10 +332,11 @@ def count(ax: Axes, x: ArrayLike, y: None, z: None, flags: set[str], by: ArrayLi
         ax.legend(title=label(by, "by"), **({"loc": "center left", "bbox_to_anchor": (1, 0.5)} if full else {}))
 
 
-@kind("barh", flags=("stack", "sort", "ann", "ci"), value_axis="x")
-def barh(ax: Axes, x: ArrayLike, y: ArrayLike, z: ArrayLike | None, flags: set[str], **kw: Any) -> None:
-    """Like bar, lying down: categories (x) top to bottom, bar lengths along the x axis; ci as for bar."""
-    bar(ax, x, y, z, flags, _horizontal=True, **kw)
+@kind("barh", flags=BARS, keywords=("n_boot", "seed"), value_axis="x")
+def barh(ax: Axes, x: ArrayLike, y: ArrayLike, z: ArrayLike | None, flags: set[str], n_boot: int | None = None,
+         seed: int | None = None, **kw: Any) -> None:
+    """Like bar, lying down: categories (x) top to bottom, bar lengths along the x axis. kw: as for bar."""
+    bar(ax, x, y, z, flags, _horizontal=True, n_boot=n_boot, seed=seed, **kw)
     # first category on top, read like a table
     ax.invert_yaxis()
 
@@ -348,12 +346,12 @@ def _check_lollipop(y: ArrayLike, z: ArrayLike | None, flags: set[str]) -> None:
         raise ValueError("kind 'lollipop' takes one value per category: y (and z for a dumbbell) 1-D")
 
 
-@kind("lollipop", flags=("sort", "ann"), value_axis="x", check=_check_lollipop)
+@kind("lollipop", flags={"sort": "largest first, by z - y with a z", "ann": "the value beside each dot"},
+      keywords=("fmt",), check=_check_lollipop, value_axis="x")
 def lollipop(ax: Axes, x: ArrayLike, y: ArrayLike, z: ArrayLike | None, flags: set[str],
              fmt: str = "{:.3g}", **kw: Any) -> None:
     """A dot per category (x) at its value (y) on a thin stem from 0, lying down like barh, first category on top.
-    With z, a dumbbell: a line from y to z and a dot at each end, no stems. sort = largest first (by z - y with z),
-    ann = the value beside each dot (fmt=, '{:.3g}'). kw: ax.plot for the dots."""
+    With z, a dumbbell: a line from y to z and a dot at each end, no stems. kw: ax.plot for the dots."""
     cats = np.asarray(x, dtype=object).ravel()
     ends = [(label(a, n), np.asarray(a, dtype=float).ravel()) for a, n in ((y, "y"), (z, "z")) if a is not None]
     if any(len(v) != len(cats) for _, v in ends):
@@ -450,20 +448,19 @@ def _pie(ax: Axes, x: ArrayLike, y: ArrayLike | None, flags: set[str], hole: flo
         _legend_right(ax, label(x, "") or None)
 
 
-@kind("pie", flags=("ann", "sort"), needs_y=False, check=_check_pie)
+@kind("pie", flags={"ann": "the percent in each slice", "sort": None}, keywords=("top",), needs_y=False,
+      check=_check_pie)
 def pie(ax: Axes, x: ArrayLike, y: ArrayLike | None, z: None, flags: set[str], top: int = 7, **kw: Any) -> None:
     """Shares of a whole: the counts of x's categories (missing as 'NaN'), or with y their summed values.
-    ann = the percent in each slice, sort = largest first. Past top= slices (7) the smallest fold into 'other'.
     Starts at 12 o'clock, clockwise. kw: ax.pie."""
     _pie(ax, x, y, flags, 0, top, **kw)
 
 
-@kind("donut", flags=("ann", "sort"), needs_y=False, check=_check_pie)
+@kind("donut", flags={"ann": "the percent on each segment", "sort": None}, keywords=("top", "hole"), needs_y=False,
+      check=_check_pie)
 def donut(ax: Axes, x: ArrayLike, y: ArrayLike | None, z: None, flags: set[str], top: int = 7,
           hole: float = 0.55, **kw: Any) -> None:
-    """A pie with a hole and the total in it. ann = the percent on each segment, sort = largest first.
-    Past top= slices (7) the smallest fold into 'other'; hole= is the hole's share of the radius (0.55).
-    kw: ax.pie."""
+    """A pie with a hole and the total in it. kw: ax.pie."""
     if not 0 < hole < 1:
         raise ValueError(f"hole= is a share of the radius between 0 and 1, got {hole}")
     _pie(ax, x, y, flags, hole, top, **kw)
@@ -478,13 +475,13 @@ def _cells(sizes: np.ndarray, n: int = 100) -> np.ndarray:
     return cells
 
 
-@kind("waffle", flags=("ann", "sort"), needs_y=False, check=_check_pie)
+@kind("waffle", flags={"ann": "the percent in the legend", "sort": None}, keywords=("top",), needs_y=False,
+      check=_check_pie)
 def waffle(ax: Axes, x: ArrayLike, y: ArrayLike | None, z: None, flags: set[str], top: int = 7,
            **kw: Any) -> None:
-    """Shares of a whole as a 10 x 10 grid, a square per percent: the counts of x's categories, or with y their
-    summed values, filled column by column from the bottom left. The legend beside it names the colours;
-    ann = the percent in it, sort = largest first. Past top= categories (7) the smallest fold into 'other'.
-    A share under half a percent may get no square. To compare shares, bar reads better. kw: the squares."""
+    """Shares of a whole as a 10 x 10 grid, a square per percent: the counts of x's categories, or with y their summed
+    values, filled column by column from the bottom left. The legend beside it names the colours. A share under half
+    a percent may get no square. To compare shares, bar reads better. kw: the squares."""
     cats, sizes, folded = _shares(x, y, flags, top)
     colors = [c["color"] for c, _ in zip(plt.rcParams["axes.prop_cycle"], cats, strict=False)]
     colors = (colors * (len(cats) // len(colors) + 1))[:len(cats)]
@@ -555,9 +552,9 @@ def _scaled(values: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
 @kind("radar", flags=("raw",), table=True, takes_by=True, projection="polar")
 def radar(ax: Axes, x: Any, y: None, z: None, flags: set[str], by: ArrayLike | None = None,
           **kw: Any) -> None:
-    """One polygon per row over the numeric columns, or with by= the mean of each group's rows:
-    kx.plot(df, 'radar', by='class'). Each column is scaled to 0..1 over the polygons shown, with its range under
-    its name; raw = the values as they are, for columns in one unit. kw: the outlines (ax.plot)."""
+    """One polygon per row over the numeric columns, or with by= the mean of each group's rows: kx.plot(df, 'radar',
+    by='class'). Each column is scaled to 0..1 over the polygons shown, with its range under its name. kw: the
+    outlines (ax.plot)."""
     names, frame, rows = _numeric(x, "radar", 3)
     if by is not None:
         rows, masks = _levels(by)
@@ -595,12 +592,12 @@ def radar(ax: Axes, x: Any, y: None, z: None, flags: set[str], by: ArrayLike | N
         _legend_right(ax, label(by, "") if by is not None else None, gap=0.3)
 
 
-@kind("parallel", flags=("mean",), table=True, takes_by=True)
+@kind("parallel", flags={"mean": "each group's mean as a thick line on top"}, table=True, takes_by=True)
 def parallel(ax: Axes, x: Any, y: None, z: None, flags: set[str], by: ArrayLike | None = None,
              **kw: Any) -> None:
-    """Parallel coordinates: one line per row across the numeric columns, each column scaled to 0..1 with its
-    real min and max at the ends; by= colours the lines by group: kx.plot(df, 'parallel', by='class').
-    Lines fade as rows grow, mean = each group's mean as a thick line on top. kw: the lines (LineCollection)."""
+    """Parallel coordinates: one line per row across the numeric columns, each column scaled to 0..1 with its real min
+    and max at the ends; by= colours the lines by group: kx.plot(df, 'parallel', by='class').
+    Lines fade as rows grow. kw: the lines (LineCollection)."""
     names, frame, _ = _numeric(x, "parallel", 2)
     values, lo, hi = _scaled(frame)
     cols = np.arange(len(names))

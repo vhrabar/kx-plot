@@ -24,6 +24,8 @@ from .basic import _bars, _check_scatter, _levels, scatter
 from .dist import bandwidth, density
 
 MAX_PAIRS = 8
+# the flag ann of the kinds that draw a matrix
+CELL = "the value in each cell"
 
 
 def _number(s: nw.Series) -> bool:
@@ -47,12 +49,10 @@ def _labels(df: nw.DataFrame) -> tuple[pd.Index, Any]:
     return (pd.Index(index) if index is not None else pd.RangeIndex(len(df))), names
 
 
-@kind("heat", flags=("corr", "ann", *COLOUR), table=True)
+@kind("heat", flags={"corr": None, "ann": CELL, **dict.fromkeys(COLOUR)}, keywords=("fmt",), table=True)
 def heat(ax: Axes, x: Any, y: None, z: None, flags: set[str], fmt: str | None = None,
          **kw: Any) -> None:
-    """The table's values as coloured cells, columns along x and index labels down y.
-    corr = correlations of the numeric columns (rdbu, ±1), ann = the value in each cell (fmt=, say '{:.0%}'),
-    nocb = no colorbar, sym = colours symmetric around 0, logc = log colour scale. kw: ax.imshow."""
+    """The table's values as coloured cells, columns along x and index labels down y. kw: ax.imshow."""
     frame, style = _heat_frame(x, flags, "heat")
     _matrix(ax, frame, flags, "r" if "corr" in flags else "", fmt or ("{:.2f}" if "corr" in flags else "{:.3g}"),
             **{**style, **kw})
@@ -84,11 +84,10 @@ def _check_crosstab(y: ArrayLike, z: ArrayLike | None, flags: set[str]) -> None:
         raise ValueError("kind 'crosstab' counts pairs of x and y; it takes no z")
 
 
-@kind("crosstab", flags=("norm", "ann", "nocb", "logc"), check=_check_crosstab)
+@kind("crosstab", flags={"norm": "shares within each x category: each column sums to 100%", "ann": CELL, "nocb": None,
+                         "logc": "a log colour scale; empty cells stay blank"}, check=_check_crosstab)
 def crosstab(ax: Axes, x: ArrayLike, y: ArrayLike, z: None, flags: set[str], **kw: Any) -> None:
-    """How often each pair of categories occurs: x along x, y down y, like pd.crosstab(y, x).
-    norm = shares within each x category (each column sums to 100%), ann = the value in each cell,
-    nocb = no colorbar, logc = log colour scale (empty cells stay blank). kw: ax.imshow."""
+    """How often each pair of categories occurs: x along x, y down y, like pd.crosstab(y, x). kw: ax.imshow."""
     if np.size(x) != np.size(y):
         raise ValueError(f"x has {np.size(x)} values but y has {np.size(y)}")
     (xs, xm), (ys, ym) = _present(x), _present(y)
@@ -137,10 +136,10 @@ def _gaps(df: nw.DataFrame) -> np.ndarray:
     return np.column_stack(out) if out else np.zeros((len(df), 0), dtype=bool)
 
 
-@kind("missing", flags=("ann", "all"), table=True, value_axis="x")
+@kind("missing", flags={"ann": "the share on each bar", "all": None}, table=True, value_axis="x")
 def missing(ax: Axes, x: Any, y: None, z: None, flags: set[str], **kw: Any) -> None:
     """The share of missing values in each column, as bars lying down, the most missing on top.
-    Only columns with missing values, unless all; ann = the share on each bar. kw: ax.barh."""
+    Only the columns with missing values are drawn. kw: ax.barh."""
     df = wrap(x)
     gaps = _gaps(df)
     share = gaps.mean(axis=0) if len(gaps) else np.zeros(gaps.shape[1])
@@ -161,10 +160,10 @@ def missing(ax: Axes, x: Any, y: None, z: None, flags: set[str], **kw: Any) -> N
     ax.set_xlabel("missing")
 
 
-@kind("nullmap", flags=("sort",), table=True)
+@kind("nullmap", flags={"sort": "the rows with the most missing values on top"}, table=True)
 def nullmap(ax: Axes, x: Any, y: None, z: None, flags: set[str], **kw: Any) -> None:
-    """Where the missing values are: one row per row of the table, columns along x, missing cells in the
-    palette's first colour on the background. sort = the rows with the most missing on top. kw: ax.imshow."""
+    """Where the missing values are: one row per row of the table, columns along x, missing cells in the palette's first
+    colour on the background. kw: ax.imshow."""
     df = wrap(x)
     gaps = _gaps(df)
     # most missing first; ties by pattern, so the same gaps form a block
@@ -184,10 +183,10 @@ def _check_hexbin(y: ArrayLike, z: ArrayLike | None, flags: set[str]) -> None:
         raise ValueError("flag 'sym' centres the colours of a z on 0; counts are never below 0")
 
 
-@kind("hexbin", flags=("diag", *COLOUR), check=_check_hexbin)
+@kind("hexbin", flags={"diag": None, **dict.fromkeys(COLOUR), "sym": "colours symmetric around 0, with a z only"},
+      check=_check_hexbin)
 def hexbin(ax: Axes, x: ArrayLike, y: ArrayLike, z: ArrayLike | None, flags: set[str], **kw: Any) -> None:
     """How many points fall in each hexagon, or the mean of z there. Rows with a NaN are left out.
-    nocb = no colorbar, sym = colours symmetric around 0 (z only), logc = log colour scale, diag = a dashed y = x line.
     kw: ax.hexbin (gridsize= sets the number of hexagons across)."""
     cols = [np.asarray(a, dtype=float).ravel() for a in (x, y, z) if a is not None]
     keep = np.logical_and.reduce([np.isfinite(c) for c in cols])
@@ -246,13 +245,13 @@ def _pair_columns(x: Any, columns: list[str] | None) -> tuple[list[Any], np.ndar
     return names, _floats([df.get_column(c) for c in names], len(df))
 
 
-@kind("pair", table=True, takes_by=True, panels=True)
+@kind("pair", keywords=("columns",), table=True, takes_by=True, panels=True)
 @renamed(cols="columns")
 def pair(ax: Axes, x: Any, y: None, z: None, flags: set[str], by: ArrayLike | None = None,
          columns: list[str] | None = None, **kw: Any) -> np.ndarray:
-    """A scatter matrix: every numeric column against every other, and on the diagonal each column's density
-    (a KDE per group), x shared down each column and y along each row: kx.plot(df, 'pair', by='class').
-    columns= picks and orders the columns (at most 8). Returns the k x k panels, row by row. kw: ax.scatter."""
+    """A scatter matrix: every numeric column against every other, and on the diagonal each column's density (a KDE per
+    group), x shared down each column and y along each row: kx.plot(df, 'pair', by='class').
+    Returns the k x k panels, row by row. kw: ax.scatter."""
     names, values = _pair_columns(x, columns)
     k, n = values.shape[1], len(values)
     groups, masks = _levels(by) if by is not None else ([None], [np.ones(n, dtype=bool)])
@@ -346,14 +345,14 @@ def _dendrogram(ax: Axes, z: np.ndarray, side: str) -> None:
     ax.set_axis_off()
 
 
-@kind("cluster", flags=("corr", "ann", *COLOUR), table=True, panels=True)
+@kind("cluster", flags={"corr": "the correlations of the numeric columns, both sides ordered by 1 - |r|", "ann": CELL,
+                        **dict.fromkeys(COLOUR)}, keywords=("method",), table=True, panels=True)
 def cluster(ax: Axes, x: Any, y: None, z: None, flags: set[str], method: str = "average",
             **kw: Any) -> np.ndarray:
-    """heat with the rows and the columns reordered so that similar ones sit together, and the dendrograms that
-    order comes from above and left: kx.plot(df, 'cluster-corr') groups features that move together.
-    Rows are compared by their values (euclidean), columns likewise; with corr both by 1 - |r|, so strongly
-    negative correlation counts as similar. method= single, complete, average (default) or ward.
-    ann, nocb, sym and logc as in heat. Returns the panels: top tree, left tree, heat map. kw: ax.imshow."""
+    """heat with the rows and the columns reordered so that similar ones sit together, and the dendrograms that order
+    comes from above and left: kx.plot(df, 'cluster-corr') groups features that move together.
+    Rows are compared by their values (euclidean), columns likewise; with corr a strongly negative correlation counts as
+    similar. Returns the panels: top tree, left tree, heat map. kw: ax.imshow."""
     frame, style = _heat_frame(x, flags, "cluster")
     values = frame.to_numpy(dtype=float)
     if not np.isfinite(values).all():
@@ -413,12 +412,12 @@ def _shade(color: str, step: int, steps: int) -> tuple[float, ...]:
     return tuple((1 - t) * np.array(mpl.colors.to_rgb(color)) + t * back)
 
 
-@kind("mosaic", flags=("ann",), check=_check_mosaic)
+@kind("mosaic", flags={"ann": "the count in each tile big enough to hold it"}, check=_check_mosaic)
 def mosaic(ax: Axes, x: ArrayLike, y: ArrayLike, z: ArrayLike | None, flags: set[str], **kw: Any) -> None:
-    """Two or three categoricals as tiles whose areas are their counts: one column per category of x, as wide as
-    its share; in each, one tile per category of y, as tall as its share within that x; z splits each tile again
-    side by side. Colours follow y (z in lighter shades of it); missing values count as 'NaN'.
-    ann = the count in each tile big enough to hold it. kw: the tiles (ax.add_patch Rectangle)."""
+    """Two or three categoricals as tiles whose areas are their counts: one column per category of x, as wide as its
+    share; in each, one tile per category of y, as tall as its share within that x; z splits each tile again side by
+    side. Colours follow y (z in lighter shades of it); missing values count as 'NaN'.
+    kw: the tiles (ax.add_patch Rectangle)."""
     if np.size(x) != np.size(y):
         raise ValueError(f"x has {np.size(x)} values but y has {np.size(y)}")
     xs, xm = _levels(x)
@@ -548,13 +547,12 @@ def _tree_names(x: ArrayLike, y: ArrayLike | None, z: ArrayLike | None) -> str:
     return " > ".join(label(v, n) for v, n in ((x, "x"), (y, "y"), (z, "z")) if v is not None)
 
 
-@kind("treemap", flags=("ann",), needs_y=False, check=_check_tree)
+@kind("treemap", flags={"ann": "each tile's path below x (its colour) and count, where there is room"}, needs_y=False,
+      check=_check_tree)
 def treemap(ax: Axes, x: ArrayLike, y: ArrayLike | None, z: ArrayLike | None, flags: set[str], **kw: Any) -> None:
-    """A hierarchy of up to three categoricals as nested rectangles with areas by count: x's categories tile the
-    axes, each split by y, and by z: kx.plot(df, 'pclass', 'sex', 'survived', spec='treemap'). Colours follow x,
-    lighter at each level down; missing values count as 'NaN'. ann = each tile's path below x (its colour) and
-    count, where there is room.
-    kw: the tiles (Rectangle)."""
+    """A hierarchy of up to three categoricals as nested rectangles with areas by count: x's categories tile the axes,
+    each split by y, and by z: kx.plot(df, 'pclass', 'sex', 'survived', spec='treemap'). Colours follow x, lighter at
+    each level down; missing values count as 'NaN'. kw: the tiles (Rectangle)."""
     nodes = _hierarchy(x, y, z)
     depth = _depth(nodes)
     cycle = plt.rcParams["axes.prop_cycle"].by_key()["color"]
@@ -585,12 +583,12 @@ def treemap(ax: Axes, x: ArrayLike, y: ArrayLike | None, z: ArrayLike | None, fl
     _legend_beside(ax, _tree_names(x, y, z))
 
 
-@kind("sunburst", flags=("ann",), needs_y=False, check=_check_tree, projection="polar")
+@kind("sunburst", flags={"ann": "the name in each segment with room"}, keywords=("hole",), needs_y=False,
+      check=_check_tree, projection="polar")
 def sunburst(ax: Axes, x: ArrayLike, y: ArrayLike | None, z: ArrayLike | None, flags: set[str],
              hole: float = 0.3, **kw: Any) -> None:
-    """The treemap's hierarchy as rings: x innermost, each segment's angle its count, y and z split it outward,
-    starting at 12 o'clock and going clockwise, with the total in the hole (hole=, 0.3 of the radius).
-    ann = the name in each segment with room. kw: the segments (ax.bar)."""
+    """The treemap's hierarchy as rings: x innermost, each segment's angle its count, y and z split it outward, starting
+    at 12 o'clock and going clockwise, with the total in the hole. kw: the segments (ax.bar)."""
     if not 0 <= hole < 1:
         raise ValueError(f"hole= is a share of the radius between 0 and 1, got {hole}")
     nodes = _hierarchy(x, y, z)
@@ -676,18 +674,19 @@ def _check_target(y: ArrayLike, z: ArrayLike | None, flags: set[str]) -> None:
         raise ValueError("kind 'target' takes a feature (x) and a target (y), no z")
 
 
-@kind("target", flags=("ann", "sort"), check=_check_target)
+@kind("target",
+      flags={"ann": "the rate over each dot", "sort": "the bins by rate, highest first (a categorical x only)"},
+      keywords={"bins": "how many quantile bins a numeric x with more values than that is cut into", "n_boot": None,
+                "seed": None, "pos": None}, check=_check_target)
 def target(ax: Axes, x: ArrayLike, y: ArrayLike, z: None, flags: set[str], bins: int = 10, n_boot: int = 1000,
            seed: int = 0, pos: Any = None, **kw: Any) -> None:
-    """How a target (y) changes across a feature (x): the share of positives in each bin of x as a dot with its
-    Wilson 95% interval, and a dashed line at the overall share. Light bars behind, on the right axis, count the
-    rows in each bin, so a wild rate from a few rows reads as a few rows. kx.plot(df, 'age', 'survived', 'target').
-    A numeric x with more values than bins= (10) is cut at its quantiles, about as many rows a bin, and those dots
-    are joined; any other x has a bin per value. Missing x is a last 'NaN' bin; rows with no y are left out.
-    y with two labels: pos= is positive, else 1/True, else the later label in sorted order; with pos= any y is
-    pos or not. Numeric y with more values: the mean in each bin with a bootstrap 95% interval (n_boot=, 1000;
-    seed=, 0).
-    ann = the rate over each dot, sort = the bins by rate, highest first (a categorical x only). kw: ax.errorbar."""
+    """How a target (y) changes across a feature (x): the share of positives in each bin of x as a dot with its Wilson
+    95% interval, and a dashed line at the overall share. Light bars behind, on the right axis, count the rows in
+    each bin, so a wild rate from a few rows reads as a few rows. kx.plot(df, 'age', 'survived', 'target').
+    A numeric x with many values is cut at its quantiles, about as many rows a bin, and those dots are joined; any other
+    x has a bin per value. Missing x is a last 'NaN' bin; rows with no y are left out.
+    y has two labels, or any with pos=, which is then positive and the rest not. A numeric y with more values: the mean
+    in each bin with a bootstrap 95% interval. kw: ax.errorbar."""
     if np.size(x) != np.size(y):
         raise ValueError(f"x has {np.size(x)} values but y has {np.size(y)}")
     names, masks, edges, numeric = _bins(x, bins)
@@ -759,13 +758,14 @@ def _margin(ax: Axes, values: np.ndarray, edges: np.ndarray, side: str, **kw: An
         ax.spines[spine].set_visible(False)
 
 
-@kind("joint", flags=("diag", "fit", *COLOUR), check=_check_scatter, panels=True)
+@kind("joint", flags=("diag", "fit", *COLOUR), keywords={"bins": "how many bins each margin has"}, check=_check_scatter,
+      panels=True)
 def joint(ax: Axes, x: ArrayLike, y: ArrayLike, z: ArrayLike | None, flags: set[str], bins: int = 30,
           **kw: Any) -> np.ndarray:
     """scatter with how x and y are spread along its margins: a histogram of x above, of y to the right.
-    kx.plot(df, 'age', 'fare', 'sex', spec='joint'). z colours the points as in scatter; a categorical z also
-    splits the margins, a step histogram per group in its colour. diag, fit, nocb, sym and logc as in scatter.
-    bins= the margins' bins (30). Returns the panels: scatter, top margin, right margin. kw: ax.scatter."""
+    kx.plot(df, 'age', 'fare', 'sex', spec='joint'). z colours the points as in scatter; a categorical z also splits the
+    margins, a step histogram per group in its colour. Returns the panels: scatter, top margin, right margin. kw:
+    ax.scatter."""
     top, corner, main, right = split(ax, 2, 2, width_ratios=[4, 1], height_ratios=[1, 4], wspace=0.05,
                                      hspace=0.05)
     top.sharex(main)

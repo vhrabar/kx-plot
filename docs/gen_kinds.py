@@ -1,6 +1,6 @@
 """
 Write the kind reference from the @kind registry (kx._spec.KINDS): one page per kinds module, one section per kind
-with its docstring, flags and an example image.
+with its docstring, its flags and keywords, and an example image; and the lists that docs/spec.rst includes.
 """
 import ast
 import inspect
@@ -22,7 +22,8 @@ sys.path[:0] = [ROOT, os.path.join(ROOT, "scripts")]
 import make_previews  # noqa: E402
 
 import kx  # noqa: E402
-from kx._spec import COMMON_FLAGS, EXCLUSIVE, KINDS  # noqa: E402
+from kx._grammar import snapshot  # noqa: E402
+from kx._spec import KINDS  # noqa: E402
 
 THEME = "light"
 PAGES = {
@@ -147,20 +148,33 @@ def rst_text(doc: str) -> str:
     return re.sub(r"(?<![\w`])([A-Za-z_]+=)(?=[\s,.:;)]|$)", r"``\1``", doc, flags=re.MULTILINE)
 
 
+def table(head: tuple[str, str], rows: dict[str, str]) -> list[str]:
+    """A two-column list-table: each key as it is, its text escaped."""
+    lines = [".. list-table::", "   :header-rows: 1", "   :widths: 1 4", "", f"   * - {head[0]}", f"     - {head[1]}"]
+    for key, text in rows.items():
+        lines += [f"   * - {key}", f"     - {rst_text(text)}"]
+    return [*lines, ""]
+
+
 def section(name: str, example: tuple[tuple, dict, str] | None, img_dir: str) -> str:
-    """One kind: heading, docstring, flags, data notes, example code and image."""
+    """One kind: heading, docstring, flags, keywords, data notes, example code and image."""
     k = KINDS[name]
-    lines = [f".. _kind-{name}:", "", f"``{name}``", "-" * (len(name) + 4), "", rst_text(inspect.getdoc(k.draw)), ""]
-    own = ", ".join(f"``{f}``" for f in sorted(k.flags)) or "none of its own"
-    lines += [".. list-table::", "   :stub-columns: 1", "   :widths: 1 4", "",
-              "   * - Flags", f"     - {own}, plus the :ref:`common flags <common-flags>`"]
+    lines = [f".. _kind-{name}:", "", f"``{name}``", "-" * (len(name) + 4), "", rst_text(k.doc), ""]
+    if k.flags:
+        lines += table(("Flag", "Effect"), {f"``{f}``": text for f, text in k.flags.items()})
+        lines += ["It takes the :ref:`common flags <common-flags>` too.", ""]
+    else:
+        lines += ["It takes the :ref:`common flags <common-flags>` and none of its own.", ""]
+    if k.keywords:
+        lines += table(("Keyword", "Effect"), {f"``{w.name}={w.default!r}``": w.text for w in k.keywords})
+    notes = []
     for on, what in ((k.takes_table, "a whole DataFrame or 2-D array"),
                      (k.takes_by, "``by=``: one series per group"),
                      (k.panels, "several panels; ``kx.plot`` returns them as a flat array"),
                      (k.projection, f"``{k.projection}`` axes")):
         if on:
-            lines += ["   * - Data", f"     - {what}"]
-    lines.append("")
+            notes.append(f"* {what}")
+    lines += ["Data and axes:", "", *notes, ""] if notes else []
     if example:
         args, kw, code = example
         draw(name, args, kw, os.path.join(img_dir, f"{name}.png"))
@@ -176,6 +190,7 @@ def main() -> None:
     out_dir = os.path.join(DOCS, "kinds")
     os.makedirs(img_dir, exist_ok=True)
     os.makedirs(out_dir, exist_ok=True)
+    grammar = snapshot()
     examples = record()
     for module, (page, title) in PAGES.items():
         names = [k.name for k in KINDS.values() if k.draw.__module__ == module]
@@ -185,21 +200,20 @@ def main() -> None:
         with open(os.path.join(out_dir, f"{page}.rst"), "w") as f:
             f.write("\n".join(body))
     lists = {                                   # included by spec.rst, so the lists never go stale
-        "_themes.rst": kx.themes(),
-        "_palettes.rst": kx.palettes(),
-        "_cmaps.rst": kx.cmaps(),
+        "_themes.rst": grammar["themes"],
+        "_palettes.rst": grammar["palettes"],
+        "_cmaps.rst": grammar["cmaps"],
     }
     for name, items in lists.items():
         with open(os.path.join(out_dir, name), "w") as f:
             f.write(", ".join(f"``{i}``" for i in items) + "\n")
     with open(os.path.join(out_dir, "_exclusive.rst"), "w") as f:
-        f.writelines(f"* {' / '.join(f'``{flag}``' for flag in sorted(group))}\n" for group in EXCLUSIVE)
-    with open(os.path.join(DOCS, "spec.rst")) as f:     # the common-flag table is prose: fail if it misses one
-        undocumented = COMMON_FLAGS - set(re.findall(r"``(\w+)``", f.read()))
-    if undocumented:
-        raise SystemExit(f"docs/spec.rst: add {sorted(undocumented)} to the common flags table")
-    with open(os.path.join(DOCS, "data.rst")) as f:      # the dataset table is prose too
-        unlisted = set(kx.datasets()) - set(re.findall(r"``(\w+)``", f.read()))
+        f.writelines(f"* {' / '.join(f'``{flag}``' for flag in group)}\n" for group in grammar["exclusive"])
+    with open(os.path.join(out_dir, "_flags.rst"), "w") as f:
+        f.write("\n".join(table(("Flag", "Effect"), {f"``{n}``": text for n, text in grammar["flags"].items()})))
+    # the dataset table is prose: fail if it misses one
+    with open(os.path.join(DOCS, "data.rst")) as f:
+        unlisted = set(grammar["datasets"]) - set(re.findall(r"``(\w+)``", f.read()))
     if unlisted:
         raise SystemExit(f"docs/data.rst: add {sorted(unlisted)} to the demo data table")
     kx.use(THEME)

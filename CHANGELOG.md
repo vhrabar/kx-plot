@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 ### Added
 
 - `kx.SpecError`, the `ValueError` a bad spec raises: its `problems` list every wrong token, where it is in the spec and what to use instead.
+- `kx.grammar(kind)` says what each flag and keyword does, with the keyword's default, and the docs list both in a table per kind.
 
 ### Changed
 

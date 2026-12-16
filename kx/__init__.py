@@ -77,7 +77,7 @@ from ._metrics import pr_ap, roc_auc
 from ._overview import overview
 from ._plot import plot
 from ._save import save
-from ._spec import COMMON_FLAGS, KINDS, Spec, SpecError, all_flags, parse
+from ._spec import COMMON, KINDS, Spec, SpecError, all_flags, parse
 from ._theme import (
     cmaps,
     context,
@@ -132,11 +132,13 @@ def _kind(name: str):  # noqa: ANN202
 
 
 def grammar(kind: str | None = None) -> None:
-    """Print the valid tokens for kx.plot specs, or what one kind does and which flags it takes."""
+    """Print the valid tokens for kx.plot specs, or what one kind draws and the flags and keywords it takes."""
     if kind:
         k = _kind(kind)
-        print(f"{k.name}: {inspect.getdoc(k.draw)}")
-        print("flags:", sorted(COMMON_FLAGS), "+", sorted(k.flags) or "none of its own")
+        print(f"{k.name}: {k.doc}")
+        _table("flags", k.flags)
+        _table("keywords", {f"{w.name}={w.default!r}": w.text for w in k.keywords})
+        _table("flags of every kind", COMMON)
         if k.takes_table:
             print("data : takes a dataframe (pandas, polars, ...) or 2-D array")
         if k.takes_by:
@@ -151,6 +153,13 @@ def grammar(kind: str | None = None) -> None:
     print("flags:", sorted(all_flags()))
     print("palettes (kx.use):", palettes())
     print("cmaps    (kx.use):", cmaps())
+
+
+def _table(title: str, texts: dict[str, str]) -> None:
+    """A title and a line per name with its text, the texts under each other; nothing for no names."""
+    if texts:
+        width = max(map(len, texts))
+        print(f"{title}:", *(f"  {name:{width}}  {text}" for name, text in texts.items()), sep="\n")
 
 
 def source(kind: str | None = None) -> None:

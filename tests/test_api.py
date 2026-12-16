@@ -34,8 +34,12 @@ def test_grammar_and_source_of_one_kind(capsys: pytest.CaptureFixture[str]) -> N
     kx.grammar("area")
     out = capsys.readouterr().out
     assert "100% stack" in out
-    assert "'norm'" in out
-    assert "'grid'" in out
+    assert "\n  norm    a 100% stack\n" in out
+    assert "\n  grid     grid lines\n" in out
+    assert "keywords" not in out
+    kx.grammar("donut")
+    out = capsys.readouterr().out
+    assert "\n  hole=0.55  the hole's share of the radius\n" in out
     kx.source("band")
     out = capsys.readouterr().out
     assert out.lstrip().startswith("@kind(\"band\"")
