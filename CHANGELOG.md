@@ -10,9 +10,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 - `kx.SpecError`, the `ValueError` a bad spec raises: its `problems` list every wrong token, where it is in the spec and what to use instead.
 
+### Changed
+
+- kx needs matplotlib 3.9 or newer (it was 3.7): older versions fail inside matplotlib on an all-missing colour or error column, and 3.8.0 on some `hexbin` data.
+
 ### Fixed
 
 - `mosaic` with a category no row has (an unused pandas categorical or polars `Enum` level) no longer divides 0 by 0: the level keeps its label over an empty column, as in `crosstab`.
+- Every kind handles empty, all-missing, single-row and constant input: it draws, or raises an error that names the input (`fare has no rows to plot`) instead of one from numpy or matplotlib.
+- `lcurve` and `vcurve` leave a gap where every fold failed, and `proba` draws when `y_true` is all 0, without warnings or errors.
+- `heat`, `bar`, `barh` and `lollipop` with over 1,000 rows label about 50 of them, where a label each took minutes.
 
 ## [0.10.0] - 2026-12-11
 

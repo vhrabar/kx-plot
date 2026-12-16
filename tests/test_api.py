@@ -307,9 +307,7 @@ def test_overview_draws_missing_correlation_and_a_panel_per_column() -> None:
     axs = kx.overview(PASSENGERS)
     assert [a.get_title() for a in axs] == ["missing values", "correlation", "age", "fare", "sex", "pclass", "port",
                                             "deck", "ticket_type", "survived"]
-    # the figure's only text is its suptitle; get_suptitle needs matplotlib 3.8
-    assert [t.get_text() for t in axs[0].figure.texts] == [
-        "500 rows, 8 columns: 4 numeric, 4 categorical; 3 with missing values"]
+    assert axs[0].figure.get_suptitle() == "500 rows, 8 columns: 4 numeric, 4 categorical; 3 with missing values"
     # age a hist, sex a count, most common first
     assert axs[2].get_ylabel() == ""
     assert [t.get_text() for t in axs[4].get_xticklabels()] == ["male", "female"]
@@ -329,7 +327,7 @@ def test_overview_skips_and_names_what_it_cannot_draw() -> None:
     axs = kx.overview(df, top=1, spec="dark")
     # no missing panel and, with one numeric column shown, no correlation
     assert [a.get_title() for a in axs] == ["a"]
-    assert axs[0].figure.texts[0].get_text().endswith("skipped: id (30 values); c (constant); 2 past top=1: b, g")
+    assert axs[0].figure.get_suptitle().endswith("skipped: id (30 values); c (constant); 2 past top=1: b, g")
     assert mpl.colors.to_hex(axs[0].get_facecolor()) == "#111418"
 
 

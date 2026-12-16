@@ -39,6 +39,8 @@ def _split(x: ArrayLike, y: ArrayLike | None, z: ArrayLike | None,
     names, masks = _levels(by)
     if pd.isna(groups).any():
         names, masks = names[:-1], masks[:-1]
+    if not names:
+        raise ValueError(f"by= ({label(by, 'by')}) has only missing values, so there is no group to draw")
     return [(_finite(xs[m]), n) for n, m in zip(names, masks, strict=True) if m.any()]
 
 

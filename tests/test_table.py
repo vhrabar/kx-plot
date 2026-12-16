@@ -293,7 +293,7 @@ def test_pair_takes_numeric_columns_and_legends_groups_beside() -> None:
     assert legend.get_title().get_text() == "sex"
     assert all(h.get_alpha() == 1 for h in legend.legend_handles)
     fig = axs[0].figure
-    assert fig._suptitle.get_text() == "passengers"
+    assert fig.get_suptitle() == "passengers"
     assert fig.get_figwidth() > fig.get_figheight() >= 4 * 1.8    # sized to the matrix, room for the legend
     assert kx.plot(PASSENGERS, "pair")[3].get_legend() is None
 
@@ -379,7 +379,7 @@ def test_cluster_nocb_and_method_and_title_over_the_block() -> None:
     top, _, cells = kx.plot(MEANS, "cluster-nocb", method="ward", title="means")
     assert len(cells.figure.axes) == 3
     assert top.get_title() == ""
-    assert cells.figure._suptitle.get_text() == "means"
+    assert cells.figure.get_suptitle() == "means"
     ward = kx._stats.leaves(kx._stats.linkage(MEANS.to_numpy(), "ward"))
     assert _labels(cells.yaxis) == [MEANS.index[i] for i in ward]
     _, grid_cell = kx.grid(2)

@@ -4,7 +4,6 @@ import re
 from collections.abc import Callable, Iterator
 from typing import Any
 
-import matplotlib as mpl
 import narwhals.stable.v2 as nw
 import numpy as np
 import pandas as pd
@@ -263,11 +262,6 @@ def test_draws_into_given_ax() -> None:
     assert len(a.lines) == 0
 
 
-def _suptitle(fig: mpl.figure.Figure) -> str:
-    """The figure's suptitle text; Figure.get_suptitle is matplotlib >= 3.8 only."""
-    return fig._suptitle.get_text() if fig._suptitle else ""
-
-
 @pytest.fixture
 def panel_kind() -> Iterator[None]:
     """A dummy kind 'quad' that splits ax into 2 x 2 panels, and 'nopanels' that forgets to return them."""
@@ -289,7 +283,7 @@ def test_panel_kind_returns_its_axes_in_place_of_ax(panel_kind: None) -> None:
     fig = axs[0].figure
     assert fig.axes == list(axs)                # the host axes is gone
     assert all(g.get_visible() for a in axs for g in a.get_xgridlines())   # common flags reach every panel
-    assert _suptitle(fig) == "four"         # the panels fill the figure: one title over them
+    assert fig.get_suptitle() == "four"         # the panels fill the figure: one title over them
 
 
 def test_panel_kind_stays_in_its_grid_cell(panel_kind: None) -> None:
@@ -302,7 +296,7 @@ def test_panel_kind_stays_in_its_grid_cell(panel_kind: None) -> None:
     assert len(fig.axes) == 5
     assert all(a.get_subplotspec().get_topmost_subplotspec() == cell for a in axs)
     assert axs[0].get_title() == "four"        # a title over one cell of a bigger figure: on its first panel
-    assert _suptitle(fig) == ""
+    assert fig.get_suptitle() == ""
 
 
 def test_panel_kind_must_return_its_axes(panel_kind: None) -> None:

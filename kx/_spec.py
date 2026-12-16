@@ -2,7 +2,7 @@
 import difflib
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Any, NamedTuple, Literal
+from typing import Any, Literal, NamedTuple
 
 from ._theme import styles
 

@@ -68,6 +68,7 @@ def plot(*data: DataFrame | Column | str, spec: str | Spec | None = None, title:
         raise ValueError(f"facet= splits the plot into panels; add the flag: {name}-facet")
     if "facet" in flags and kind.panels:
         raise ValueError(f"kind {name!r} draws several panels already; facet splits a single plot")
+    _need_rows(x, y, z)
     if kind.check:
         kind.check(y, z, flags)
     if "date" in flags:
@@ -95,6 +96,15 @@ def plot(*data: DataFrame | Column | str, spec: str | Spec | None = None, title:
         if "tight" in flags and not isinstance(fig.get_layout_engine(), ConstrainedLayoutEngine):
             fig.tight_layout()                  # a constrained figure (kx.grid) is laid out already
     return axs if kind.panels else ax
+
+
+def _need_rows(*data: Any) -> None:
+    """Data with no rows (a filter that matched nothing) raises here, before a kind or matplotlib sees it."""
+    for v, name in zip(data, "xyz", strict=True):
+        rows = v.shape[0] if getattr(v, "shape", ()) else len(v) if isinstance(v, (list, tuple)) else None
+        if rows == 0:
+            table = isinstance(v, (pd.DataFrame, nw.DataFrame))
+            raise ValueError(f"{'the table' if table else label(v, name)} has no rows to plot")
 
 
 def _title_over(ax: Axes, title: str) -> None:

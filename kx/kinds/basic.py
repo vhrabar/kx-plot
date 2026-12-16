@@ -16,7 +16,7 @@ from numpy.typing import ArrayLike
 from .._frame import column, wrap
 from .._spec import kind
 from .._stats import bootstrap
-from .._util import COLOUR, categories, colorbar, diagonal, endlabels, ink, label, norm
+from .._util import COLOUR, categories, colorbar, diagonal, endlabels, ink, label, name_ticks, norm
 
 LINES = ("date", "mk", "endlab")                # flags of the kinds that draw lines against x
 
@@ -24,6 +24,17 @@ LINES = ("date", "mk", "endlab")                # flags of the kinds that draw l
 def _mk(flags: set[str]) -> dict[str, str]:
     """mk: a marker on every data point."""
     return {"marker": "o"} if "mk" in flags else {}
+
+
+def _no_text_gaps(v: ArrayLike, name: str) -> None:
+    """Text with a missing value has no place on an axis (a missing number or date is a gap), and matplotlib's
+    own error does not say which input it is."""
+    values = np.asarray(v)
+    if values.dtype != object:
+        return
+    gaps = np.asarray(pd.isna(values), dtype=bool)
+    if gaps.any() and (gaps.all() or any(isinstance(t, str) for t in values[~gaps])):
+        raise ValueError(f"{name} ({label(v, name)}) is text with missing values; drop or name those rows first")
 
 
 def _boot(flags: set[str], n_boot: int | None, seed: int | None) -> tuple[int, int]:
@@ -72,6 +83,8 @@ def _lines(ax: Axes, x: ArrayLike, y: ArrayLike, z: ArrayLike | None, flags: set
         if v is None:
             continue
         if "ci" not in flags:
+            _no_text_gaps(x, "x")
+            _no_text_gaps(v, name)
             draw(x, v, **{**where, "label": label(v, name), **_mk(flags), **kw})
             continue
         keys, mean, lo, hi = _mean_ci(x, v, n_boot, seed)
@@ -111,6 +124,7 @@ def _check_area(y: ArrayLike, z: ArrayLike | None, flags: set[str]) -> None:
 @kind("area", flags=("stack", "norm", *LINES), check=_check_area)
 def area(ax: Axes, x: ArrayLike, y: ArrayLike, z: ArrayLike | None, flags: set[str], **kw: Any) -> None:
     """Filled y and z; stack = on top of each other, norm = 100% stack. kw: the fills (stackplot or fill_between)."""
+    _no_text_gaps(x, "x")
     series = [(np.asarray(a, dtype=float), label(a, n)) for a, n in ((y, "y"), (z, "z")) if a is not None]
     if "norm" in flags:
         total = sum(v for v, _ in series)
@@ -136,6 +150,7 @@ def _check_band(y: ArrayLike, z: ArrayLike | None, flags: set[str]) -> None:
 @kind("band", flags=LINES, check=_check_band)
 def band(ax: Axes, x: ArrayLike, y: ArrayLike, z: ArrayLike, flags: set[str], **kw: Any) -> None:
     """y line with a y ± z band in the line's colour. kw: the line (ax.plot)."""
+    _no_text_gaps(x, "x")
     mid, half = np.asarray(y, dtype=float), np.asarray(z, dtype=float)
     ln, = ax.plot(x, mid, **{"label": label(y, "y"), **_mk(flags), **kw})
     ax.fill_between(x, mid - half, mid + half, color=ln.get_color(), alpha=0.25,
@@ -175,8 +190,12 @@ def scatter(ax: Axes, x: ArrayLike, y: ArrayLike, z: ArrayLike | None, flags: se
     Numeric z: nocb = no colorbar, sym = colours symmetric around 0, logc = log colour scale.
     diag = a dashed y = x line, fit = a least-squares line with its slope and R² in the legend
     (one per group with a categorical z). kw: ax.scatter."""
+    _no_text_gaps(x, "x")
+    _no_text_gaps(y, "y")
     size = 0.5 * plt.rcParams["lines.markersize"] ** 2
     cats = None if z is None else categories(z)
+    if cats == []:
+        raise ValueError(f"z ({label(z, 'z')}) has only missing values, so no point has a category")
     if cats is None:
         sc = ax.scatter(x, y, **{"c": z, "s": size, "norm": None if z is None else norm(z, flags), **kw})
         if z is not None:
@@ -260,7 +279,7 @@ def _order(ax: Axes, cats: np.ndarray, key: np.ndarray, flags: set[str], horizon
     """The order to draw the categories in, as given or largest key first with sort (NaN last), and their
     labels as ticks at 0, 1, ... in that order: one rule for bar, barh and lollipop."""
     order = np.argsort(-np.asarray(key, dtype=float), kind="stable") if "sort" in flags else np.arange(len(cats))
-    (ax.set_yticks if horizontal else ax.set_xticks)(np.arange(len(cats)), [str(c) for c in cats[order]])
+    name_ticks(ax.yaxis if horizontal else ax.xaxis, cats[order])
     return order
 
 

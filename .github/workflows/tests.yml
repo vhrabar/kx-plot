@@ -42,6 +42,22 @@ jobs:
       - name: Run tests
         run: uv run --locked pytest -W error
 
+  pytest-slow:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+
+      - uses: astral-sh/setup-uv@v10.2.0
+        with:
+          python-version: "3.15"
+          enable-cache: true
+
+      - name: Install dependencies from uv.lock
+        run: uv sync --locked
+
+      - name: Run the large-input tests
+        run: uv run --locked pytest -W error -m slow --durations=10
+
   pytest-oldest:
     runs-on: ubuntu-latest
     steps:

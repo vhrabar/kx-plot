@@ -685,7 +685,7 @@ docs = [
 
 [package.metadata]
 requires-dist = [
-    { name = "matplotlib", specifier = ">=3.7" },
+    { name = "matplotlib", specifier = ">=3.9" },
     { name = "narwhals", specifier = ">=2.9" },
     { name = "numpy", specifier = ">=1.23.2" },
     { name = "pandas", specifier = ">=1.5" },

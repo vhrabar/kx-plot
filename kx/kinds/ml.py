@@ -194,7 +194,9 @@ def proba(ax: Axes, x: ArrayLike, y: ArrayLike, z: None, flags: set[str], bins: 
         positive = binary(t, pos).astype(bool)
         if len(s) != len(t):
             raise ValueError(f"y_true has {len(t)} values but the score has {len(s)}")
-        series = [(s[t == c], str(c)) for c in classes(t[~positive])] + [(s[positive], str(t[positive][0]))]
+        series = [(s[t == c], str(c)) for c in classes(t[~positive])]
+        if positive.any():
+            series.append((s[positive], str(t[positive][0])))
         xlabel = label(y, "score")
     every = np.concatenate([v for v, _ in series])
     if not np.isfinite(every).all():
@@ -497,6 +499,8 @@ def shap(ax: Axes, x: Any, y: Any, z: None, flags: set[str], top: int = 20, **kw
                          "values[:, :, k]")
     if values.ndim != 2:
         raise ValueError(f"the SHAP values need a row per sample and a column per feature, got shape {values.shape}")
+    if not np.isfinite(values).all():
+        raise ValueError("the SHAP values have NaN or inf values; drop those rows first")
     matrix, columns = (None, None) if data is None else _feature_values(data, values.shape)
     names = columns or names or [f"f{j}" for j in range(values.shape[1])]
     order = np.argsort(-np.abs(values).mean(axis=0), kind="stable")[:top]
@@ -536,7 +540,10 @@ def _folds(a: ArrayLike, n: int, name: str) -> tuple[np.ndarray, np.ndarray | No
                          "per fold, as scikit-learn's learning_curve and validation_curve return")
     if v.ndim == 1 or v.shape[1] == 1:
         return v.ravel(), None
-    return np.nanmean(v, axis=1), np.nanstd(v, axis=1)
+    mean, std = np.full(n, np.nan), np.full(n, np.nan)
+    some = ~np.isnan(v).all(axis=1)             # an x where every fold failed is a gap in the line
+    mean[some], std[some] = np.nanmean(v[some], axis=1), np.nanstd(v[some], axis=1)
+    return mean, std
 
 
 def _cv(ax: Axes, x: ArrayLike, y: ArrayLike, z: ArrayLike | None, xlabel: str, **kw: Any) -> None:

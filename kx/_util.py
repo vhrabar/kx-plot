@@ -1,10 +1,12 @@
 """Small helpers shared by the kinds."""
+from collections.abc import Sequence
 from typing import Any
 
 import matplotlib as mpl
 import narwhals.stable.v2 as nw
 import numpy as np
 from matplotlib.axes import Axes
+from matplotlib.axis import Axis
 from matplotlib.cm import ScalarMappable
 from matplotlib.colorbar import Colorbar
 from numpy.typing import ArrayLike
@@ -66,6 +68,16 @@ def diagonal(ax: Axes, x: ArrayLike, y: ArrayLike, flags: set[str]) -> None:
     ends = np.geomspace(lo, hi, 100) if logs and lo > 0 else np.linspace(lo, hi, 100)   # straight on any scale
     ax.plot(ends, ends, color=mpl.rcParams["text.color"], linestyle="--", linewidth=1, marker="", alpha=0.6,
             zorder=3)
+
+
+MAX_TICKS = 1000
+
+
+def name_ticks(axis: Axis, labels: Sequence[Any]) -> None:
+    """A tick and label per category at 0, 1, ...; past MAX_TICKS, where labels are an unreadable smear that takes
+    matplotlib minutes, about 50 of them evenly spaced."""
+    at = range(0, len(labels), 1 if len(labels) <= MAX_TICKS else -(-len(labels) // 50))
+    axis.set_ticks(at, [str(labels[i]) for i in at])
 
 
 def split(ax: Axes, rows: int, cols: int, projection: str | None = None, **kw: Any) -> np.ndarray:

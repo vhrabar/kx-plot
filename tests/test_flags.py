@@ -238,7 +238,7 @@ def test_facet_crosstab_one_panel_per_value_on_one_colour_scale() -> None:
     bars = [a for a in fig.axes if a not in axs]
     assert len(bars) == 1                                         # one colorbar for both
     assert bars[0].get_ylabel() == "count"
-    assert fig._suptitle.get_text() == "ports"
+    assert fig.get_suptitle() == "ports"
 
 
 def test_facet_keeps_every_category_in_every_panel() -> None:

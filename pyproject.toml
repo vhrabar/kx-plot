@@ -28,7 +28,7 @@ classifiers = [
     "Topic :: Scientific/Engineering :: Visualization",
 ]
 dependencies = [
-    "matplotlib>=3.7",
+    "matplotlib>=3.9",
     "narwhals>=2.9",
     "numpy>=1.23.2",
     "pandas>=1.5",
@@ -75,6 +75,8 @@ docs = [
 [tool.pytest.ini_options]
 pythonpath = ["."]
 testpaths = ["tests"]
+addopts = "-m 'not slow'"
+markers = ["slow: large input, run in CI only (pytest -m slow)"]
 
 [tool.ruff]
 line-length = 120

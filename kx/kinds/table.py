@@ -18,7 +18,7 @@ from .. import _stats
 from .._frame import column, wrap
 from .._metrics import binary
 from .._spec import kind
-from .._util import COLOUR, categories, colorbar, diagonal, ink, label, norm, split
+from .._util import COLOUR, categories, colorbar, diagonal, ink, label, name_ticks, norm, split
 from .basic import _bars, _check_scatter, _levels, scatter
 from .dist import bandwidth, density
 
@@ -94,6 +94,8 @@ def crosstab(ax: Axes, x: ArrayLike, y: ArrayLike, z: None, flags: set[str], **k
     keep_y = np.full(len(ys), True) if _all_levels(y) else table.sum(axis=1) > 0
     counts = pd.DataFrame(table, index=pd.Index(ys, name=label(y, "y")),
                           columns=pd.Index(xs, name=label(x, "x"))).loc[keep_y, keep_x]
+    if not counts.size:
+        raise ValueError("kind 'crosstab' counts pairs of x and y, and no row has both")
     if "norm" in flags:
         with np.errstate(invalid="ignore", divide="ignore"):
             counts = counts / counts.sum()
@@ -197,8 +199,8 @@ def _matrix(ax: Axes, frame: pd.DataFrame, flags: set[str], cblabel: str, fmt: s
     """frame as an image: column labels along x, index labels down y, a colorbar, ann = fmt in each cell."""
     values = frame.to_numpy(dtype=float)
     im = ax.imshow(values, **kw)
-    ax.set_xticks(range(values.shape[1]), [str(c) for c in frame.columns])
-    ax.set_yticks(range(values.shape[0]), [str(i) for i in frame.index])
+    name_ticks(ax.xaxis, frame.columns)
+    name_ticks(ax.yaxis, frame.index)
     if frame.columns.name is not None: ax.set_xlabel(str(frame.columns.name))
     if frame.index.name is not None:   ax.set_ylabel(str(frame.index.name))
     cb = colorbar(ax, im, cblabel, flags)

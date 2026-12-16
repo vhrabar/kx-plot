@@ -104,6 +104,8 @@ def heatmaps(m: Any, idx: list[int]) -> list[np.ndarray]:
             a = a.mean(axis=2)
         if a.ndim != 2:
             raise ValueError(f"map {i} has shape {a.shape}; a map is (h, w)")
+        if np.isnan(a).all():
+            raise ValueError(f"map {i} has only NaN values")
         lo, hi = np.nanmin(a), np.nanmax(a)
         out.append((a - lo) / (hi - lo) if hi > lo else np.zeros_like(a))
     return out
