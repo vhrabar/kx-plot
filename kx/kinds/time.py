@@ -14,7 +14,7 @@ from numpy.typing import ArrayLike
 from .. import _stats
 from .._frame import column, name, wrap
 from .._spec import kind
-from .._util import COLOUR, endlabels, norm, own_figure, same_length, split
+from .._util import COLOUR, endlabels, norm, options, own_figure, same_length, split
 from .basic import _mk
 
 MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
@@ -34,15 +34,14 @@ def _numbers(v: ArrayLike, what: str, kind: str) -> np.ndarray:
         raise ValueError(f"{kind} needs numbers, and {what} holds {s.dtype}")
     # nulls first: a pandas Int64 with a gap holds pd.NA, not a float
     gaps = s.null_count()
-    if not gaps:
-        out = s.to_numpy().astype(float)
-        gaps = int(np.count_nonzero(~np.isfinite(out)))
+    out = np.empty(0) if gaps else s.to_numpy().astype(float)
+    gaps = gaps or int(np.count_nonzero(~np.isfinite(out)))
     if gaps:
         raise ValueError(f"{kind} needs evenly spaced values with no gaps, and {what} has {gaps}: fill them first")
     return out
 
 
-def _parsed(x: ArrayLike, kind: str) -> nw.Series:
+def _parsed(x: ArrayLike, kind: str) -> nw.Series[Any]:
     """x as a Series, text parsed as dates, and Python dates (pandas holds them as objects, as .dt.date gives)
     read as dates."""
     s = column(x)
@@ -56,7 +55,7 @@ def _parsed(x: ArrayLike, kind: str) -> nw.Series:
                          "parse x into dates first") from exc
 
 
-def _dates(x: ArrayLike, kind: str) -> nw.Series:
+def _dates(x: ArrayLike, kind: str) -> nw.Series[Any]:
     """x as a Series of dates: dates as they are, text and Python dates parsed."""
     s = _parsed(x, kind)
     if s.dtype not in (nw.Date, nw.Datetime):
@@ -64,7 +63,7 @@ def _dates(x: ArrayLike, kind: str) -> nw.Series:
     return s
 
 
-def _dated(x: ArrayLike, y: ArrayLike, kind: str) -> tuple[nw.Series, np.ndarray]:
+def _dated(x: ArrayLike, y: ArrayLike, kind: str) -> tuple[nw.Series[Any], np.ndarray]:
     """x as dates and y as floats, only the rows with both: kinds that aggregate by date leave out a missing
     value, as a group-by does."""
     t = _dates(x, kind)
@@ -140,8 +139,8 @@ def acf(ax: Axes, x: ArrayLike, y: ArrayLike | None, z: None, flags: set[str], l
     ax.fill_between(edges, -top, top, step="post", color=mpl.rcParams["grid.color"], alpha=0.6, linewidth=0,
                     zorder=0)
     ax.axhline(0, color=mpl.rcParams["text.color"], linewidth=0.8, alpha=0.6, zorder=1)
-    dots, = ax.plot(steps, r, **{"linestyle": "", "marker": "o", "color": "C0", "zorder": 3,
-                                 "label": "y" if series is None else str(series), **kw})
+    dots, = ax.plot(steps, r, **options({"linestyle": "", "marker": "o", "color": "C0", "zorder": 3,
+                                         "label": "y" if series is None else str(series), **kw}))
     ax.vlines(steps, 0, r, color=dots.get_color(), linewidth=1.5, zorder=2)
     ax.set_xlim(0, lags + 1)
     ax.xaxis.set_major_locator(MaxNLocator(integer=True))
@@ -166,7 +165,7 @@ def season(ax: Axes, x: ArrayLike, y: ArrayLike, z: None, flags: set[str], **kw:
         count = np.bincount(slots[here], minlength=len(names))
         with np.errstate(invalid="ignore", divide="ignore"):
             out = np.where(count > 0, total if "sum" in flags else total / count, np.nan)
-        ax.plot(steps, out, **{"label": str(year), **_mk(flags), **kw})
+        ax.plot(steps, out, **options({"label": str(year), **_mk(flags), **kw}))
     ax.set_xticks(steps, names)
     ax.set_xlabel("weekday" if "week" in flags else "month")
     what = "total" if "sum" in flags else "mean"
@@ -182,7 +181,7 @@ def season(ax: Axes, x: ArrayLike, y: ArrayLike, z: None, flags: set[str], **kw:
 CELL = 0.2
 
 
-def _days(t: nw.Series) -> np.ndarray:
+def _days(t: nw.Series[Any]) -> np.ndarray:
     """Each date's day as datetime64[D], from its year, month and day: a time-zoned date stays on its own day."""
     year, month, day = (getattr(t.dt, part)().to_numpy().astype(int) for part in ("year", "month", "day"))
     months = (year - 1970).astype("datetime64[Y]").astype("datetime64[M]") + (month - 1).astype("timedelta64[M]")
@@ -249,7 +248,7 @@ def calendar(ax: Axes, x: ArrayLike, y: ArrayLike, z: None, flags: set[str], **k
         here = (days >= first) & (days < first + np.timedelta64(n, "D"))
         image[_place(days[here], first, start)] = values[here]
         a.imshow(background, cmap=blank, alpha=0.5, interpolation="nearest", zorder=0)
-        im = a.imshow(image, **{"norm": scale, "interpolation": "nearest", "zorder": 1, **kw})
+        a.imshow(image, **options({"norm": scale, "interpolation": "nearest", "zorder": 1, **kw}))
         centres = _month_borders(a, first, start)
         a.set_xticks(centres, MONTHS)
         a.xaxis.tick_top()
@@ -265,5 +264,5 @@ def calendar(ax: Axes, x: ArrayLike, y: ArrayLike, z: None, flags: set[str], **k
         series = name(y)
         what = "total" if "sum" in flags else None
         text = " ".join(str(w) for w in (what, series) if w is not None)
-        axs[0].figure.colorbar(im, ax=list(axs), label=text, shrink=min(1.0, 0.5 + 0.25 * len(axs)))
+        axs[0].figure.colorbar(axs[-1].images[-1], ax=list(axs), label=text, shrink=min(1.0, 0.5 + 0.25 * len(axs)))
     return axs

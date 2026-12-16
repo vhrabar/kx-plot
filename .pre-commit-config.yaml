@@ -17,6 +17,13 @@ repos:
         language: system
         types: [python]
 
+      - id: pyrefly
+        name: pyrefly check (tests.yml)
+        entry: uv run --locked pyrefly check
+        language: system
+        files: ^(kx/.*\.py$|tests/typing/|\.pyrefly\.toml$|uv\.lock$)
+        pass_filenames: false
+
       - id: changelog
         name: CHANGELOG.md is Keep a Changelog (changelog.yml, kacl-cli verify)
         entry: uvx --from python-kacl==0.7.3 kacl-cli verify

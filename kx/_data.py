@@ -1,20 +1,37 @@
 """Demo data that ships in data/."""
 from __future__ import annotations
 
+from typing import TYPE_CHECKING, Literal, cast, overload
+
 import narwhals.stable.v2 as nw
 import numpy as np
 import pandas as pd
 
 from . import _files
-from .typing import DataFrame
+from .typing import ArraysName, DataFrame, DatasetName, TableName
+
+if TYPE_CHECKING:
+    import polars as pl
+
+Backend = Literal["pandas", "polars", "pyarrow", "modin", "cudf"]
 
 
-def datasets() -> list[str]:
+def datasets() -> list[DatasetName]:
     """List the names available to kx.load(): tables (CSV) and array sets (NPZ, such as images)."""
-    return sorted(_files.names("data", ".csv") + _files.names("data", ".npz"))
+    return cast("list[DatasetName]", sorted(_files.names("data", ".csv") + _files.names("data", ".npz")))
 
 
-def load(name: str, backend: str = "pandas") -> pd.DataFrame | DataFrame | dict[str, np.ndarray]:
+@overload
+def load(name: ArraysName, backend: Backend = "pandas") -> dict[str, np.ndarray]: ...
+@overload
+def load(name: TableName, backend: Literal["pandas"] = "pandas") -> pd.DataFrame: ...
+@overload
+def load(name: TableName, backend: Literal["polars"]) -> pl.DataFrame: ...
+@overload
+def load(name: TableName, backend: Backend) -> DataFrame: ...
+@overload
+def load(name: DatasetName, backend: Backend = "pandas") -> DataFrame | dict[str, np.ndarray]: ...
+def load(name: DatasetName, backend: Backend = "pandas") -> DataFrame | dict[str, np.ndarray]:
     """Read data/<name>.csv as a DataFrame, or data/<name>.npz as a dict of arrays:
     images = kx.load('shapes')['images']. backend= reads a table into another dataframe library that kx takes,
     such as 'polars' or 'pyarrow' (installed separately), with the gaps as nulls; a dict of arrays stays one."""
@@ -26,8 +43,8 @@ def load(name: str, backend: str = "pandas") -> pd.DataFrame | DataFrame | dict[
     df = pd.read_csv(_files.path("data", f"{name}.csv"))
     if backend == "pandas":
         return df
-    columns = {c: df[c].astype(object).where(df[c].notna(), None).tolist() if df[c].isna().any()
-               else df[c].to_numpy() for c in df.columns}
+    columns = {c: [None if gap else v for v, gap in zip(df[c].tolist(), df[c].isna(), strict=True)]
+               if df[c].isna().any() else df[c].to_numpy() for c in df.columns}
     try:
         return nw.to_native(nw.from_dict(columns, backend=backend))
     except ModuleNotFoundError as err:

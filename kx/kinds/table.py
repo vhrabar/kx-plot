@@ -11,6 +11,7 @@ import pandas as pd
 from matplotlib.axes import Axes
 from matplotlib.collections import LineCollection
 from matplotlib.image import AxesImage
+from matplotlib.projections.polar import PolarAxes
 from numpy.typing import ArrayLike
 
 from .. import _stats
@@ -27,6 +28,7 @@ from .._util import (
     label,
     name_ticks,
     norm,
+    options,
     own_figure,
     same_length,
     split,
@@ -39,19 +41,19 @@ MAX_PAIRS = 8
 CELL = "the value in each cell"
 
 
-def _number(s: nw.Series) -> bool:
+def _number(s: nw.Series[Any]) -> bool:
     """A column heat can colour: numbers, or bools as 0 and 1."""
     return s.dtype.is_numeric() or s.dtype == nw.Boolean
 
 
-def _floats(cols: list[nw.Series], n: int) -> np.ndarray:
+def _floats(cols: list[nw.Series[Any]], n: int) -> np.ndarray:
     """The columns as one rows x columns float array, NaN for every gap."""
     if not cols:
         return np.empty((n, 0))
     return np.column_stack([np.asarray(s.cast(nw.Float64).to_numpy(), dtype=float) for s in cols])
 
 
-def _labels(df: nw.DataFrame) -> tuple[pd.Index, Any]:
+def _labels(df: nw.DataFrame[Any]) -> tuple[pd.Index, Any]:
     """The table's row labels with their name (a pandas index; 0..n-1 for a table that has none) and the name of
     its columns (a pandas frame's columns.name, else None)."""
     index = nw.maybe_get_index(df)
@@ -66,7 +68,7 @@ def heat(ax: Axes, x: Any, y: None, z: None, flags: set[str], fmt: str | None = 
     """The table's values as coloured cells, columns along x and index labels down y. kw: ax.imshow."""
     frame, style = _heat_frame(x, flags, "heat")
     _matrix(ax, frame, flags, "r" if "corr" in flags else "", fmt or ("{:.2f}" if "corr" in flags else "{:.3g}"),
-            **{**style, **kw})
+            **options({**style, **kw}))
 
 
 def _heat_frame(x: Any, flags: set[str], name: str) -> tuple[pd.DataFrame, dict[str, Any]]:
@@ -116,7 +118,7 @@ def crosstab(ax: Axes, x: ArrayLike, y: ArrayLike, z: None, flags: set[str], **k
         counts = counts.where(counts > 0)
     share = "norm" in flags
     _matrix(ax, counts, flags, "share" if share else "count", "{:.0%}" if share else "{:g}",
-            **{"norm": norm(counts.to_numpy(dtype=float), flags), "aspect": "auto", **kw})
+            **options({"norm": norm(counts.to_numpy(dtype=float), flags), "aspect": "auto", **kw}))
 
 
 def _present(v: ArrayLike) -> tuple[list[str], list[np.ndarray]]:
@@ -134,7 +136,7 @@ def _all_levels(v: ArrayLike) -> bool:
     return isinstance(s.dtype, nw.Enum) or s.dtype == nw.Categorical
 
 
-def _gaps(df: nw.DataFrame) -> np.ndarray:
+def _gaps(df: nw.DataFrame[Any]) -> np.ndarray:
     """Where the table has no value, rows x columns: a null, or NaN in a float column (as pandas counts it)."""
     out = []
     for c in df.columns:
@@ -180,8 +182,8 @@ def nullmap(ax: Axes, x: Any, y: None, z: None, flags: set[str], **kw: Any) -> N
     if "sort" in flags:
         gaps = gaps[np.lexsort([*(~gaps[:, j] for j in reversed(range(gaps.shape[1]))), -gaps.sum(axis=1)])]
     colours = mpl.colors.ListedColormap([ax.get_facecolor(), mpl.colors.to_rgba("C0")])
-    ax.imshow(gaps.astype(float), **{"cmap": colours, "vmin": 0, "vmax": 1, "interpolation": "nearest",
-                                     "aspect": "auto", **kw})
+    ax.imshow(gaps.astype(float), **options({"cmap": colours, "vmin": 0, "vmax": 1, "interpolation": "nearest",
+                                             "aspect": "auto", **kw}))
     ax.set_xticks(range(gaps.shape[1]), [str(c) for c in df.columns])
     # row positions, not every row
     ax.yaxis.set_major_locator(mpl.ticker.MaxNLocator(10, integer=True))
@@ -207,7 +209,7 @@ def hexbin(ax: Axes, x: ArrayLike, y: ArrayLike, z: ArrayLike | None, flags: set
     else:
         # without mincnt, every cell with a point is drawn
         style = {"C": zs[0], "reduce_C_function": np.mean, "norm": norm(zs[0], flags)}
-    hb = ax.hexbin(xs, ys, **{**style, **kw})
+    hb = ax.hexbin(xs, ys, **options({**style, **kw}))
     colorbar(ax, hb, "count" if z is None else label(z, "z"), flags)
     if "diag" in flags:
         diagonal(ax, xs, ys, flags)
@@ -228,6 +230,8 @@ def _matrix(ax: Axes, frame: pd.DataFrame, flags: set[str], cblabel: str, fmt: s
     if "ann" in flags:
         for (i, j), v in np.ndenumerate(values):
             if np.isfinite(v):
+                # norm of one number is a number, which its type does not say
+                # pyrefly: ignore[bad-argument-type]
                 ax.text(j, i, fmt.format(v), ha="center", va="center", color=ink(im.cmap(float(im.norm(v)))),
                         path_effects=[])
     return im
@@ -292,8 +296,8 @@ def pair(ax: Axes, x: Any, y: None, z: None, flags: set[str], by: ArrayLike | No
             for c in range(k):
                 if r != c:
                     axs[r, c].scatter(rows[:, c], rows[:, r],
-                                      **{"s": size, "color": color, "alpha": alpha, "linewidths": 0,
-                                         "label": g, **kw})
+                                      **options({"s": size, "color": color, "alpha": alpha, "linewidths": 0,
+                                                 "label": g, **kw}))
     # the density on an inset sharing x only, so the row keeps its y
     for c in range(k):
         dens = axs[c, c].inset_axes([0, 0, 1, 1], sharex=axs[c, c])
@@ -302,8 +306,8 @@ def pair(ax: Axes, x: Any, y: None, z: None, flags: set[str], by: ArrayLike | No
         finite = col[np.isfinite(col)]
         if len(finite) < 2 or finite.min() == finite.max():
             continue
-        limits = axs[c, c].get_xlim()
-        grid = np.linspace(*limits, 256)
+        left, right = axs[c, c].get_xlim()
+        grid = np.linspace(left, right, 256)
         for i, m in enumerate(masks):
             v = col[np.asarray(m)]
             v = v[np.isfinite(v)]
@@ -315,7 +319,7 @@ def pair(ax: Axes, x: Any, y: None, z: None, flags: set[str], by: ArrayLike | No
             dens.fill_between(grid, d, color=colors[i % len(colors)], alpha=0.15, linewidth=0)
         dens.set_ylim(bottom=0)
         # the curve's margins must not widen the shared column
-        axs[c, c].set_xlim(limits)
+        axs[c, c].set_xlim(left, right)
     # one legend for the matrix, beside its top-right panel
     if by is not None:
         legend = axs[0, -1].legend(*axs[0, 1].get_legend_handles_labels(), title=label(by, "by"),
@@ -380,7 +384,7 @@ def cluster(ax: Axes, x: Any, y: None, z: None, flags: set[str], method: str = "
     top.sharex(cells)
     left.sharey(cells)
     im = _matrix(cells, frame.iloc[rows, cols], flags | {"nocb"}, "", "{:.2f}" if "corr" in flags else "{:.3g}",
-                 **{**style, "aspect": "auto", **kw})
+                 **options({**style, "aspect": "auto", **kw}))
     # the left side belongs to the tree
     cells.yaxis.tick_right()
     cells.yaxis.set_label_position("right")
@@ -411,11 +415,12 @@ def _check_mosaic(y: ArrayLike, z: ArrayLike | None, flags: set[str]) -> None:
         same_length(np.size(y), np.size(z), "y", "z")
 
 
-def _shade(color: str, step: int, steps: int) -> tuple[float, ...]:
+def _shade(color: str, step: int, steps: int) -> tuple[float, float, float]:
     """color mixed towards the background: step 0 is the colour itself, later steps lighter (darker on dark)."""
     back = np.array(mpl.colors.to_rgb(plt.rcParams["axes.facecolor"]))
     t = 0.6 * step / max(steps - 1, 1)
-    return tuple((1 - t) * np.array(mpl.colors.to_rgb(color)) + t * back)
+    r, g, b = (1 - t) * np.array(mpl.colors.to_rgb(color)) + t * back
+    return r, g, b
 
 
 @kind("mosaic", flags={"ann": "the count in each tile big enough to hold it"}, check=_check_mosaic)
@@ -455,8 +460,8 @@ def mosaic(ax: Axes, x: ArrayLike, y: ArrayLike, z: ArrayLike | None, flags: set
                 n = counts[i, j, k]
                 part = inner * n / counts[i, j].sum() if counts[i, j].sum() else 0
                 color = _shade(cycle[j % len(cycle)], k, len(zs))
-                ax.add_patch(mpl.patches.Rectangle((x0, top - h), part, h, **{"facecolor": color,
-                                                                                "linewidth": 0, **kw}))
+                ax.add_patch(mpl.patches.Rectangle((x0, top - h), part, h, **options({"facecolor": color,
+                                                                                        "linewidth": 0, **kw})))
                 # a sliver has no room for a number
                 if "ann" in flags and n and part > 0.018 and h > 0.04:
                     ax.text(x0 + part / 2, top - h / 2, f"{n:g}", ha="center", va="center", color=ink(color),
@@ -486,7 +491,7 @@ def _legend_beside(ax: Axes, title: str) -> None:
 
 
 # a category, its count and its children, for treemap and sunburst
-Node = tuple[str, int, list]
+Node = tuple[str, int, list[Any]]
 
 
 def _check_tree(y: ArrayLike, z: ArrayLike | None, flags: set[str]) -> None:
@@ -568,8 +573,8 @@ def treemap(ax: Axes, x: ArrayLike, y: ArrayLike | None, z: ArrayLike | None, fl
                                                               strict=True)):
             colour = cycle[i % len(cycle)] if base is None else base
             fill = _shade(colour, d, depth)
-            ax.add_patch(mpl.patches.Rectangle(rect[:2], *rect[2:], **{"facecolor": fill, "edgecolor": face,
-                                                                       "linewidth": 2.5 - d, **kw}))
+            ax.add_patch(mpl.patches.Rectangle(rect[:2], *rect[2:], **options({"facecolor": fill, "edgecolor": face,
+                                                                               "linewidth": 2.5 - d, **kw})))
             if d == 0:
                 # legend handle
                 ax.add_patch(mpl.patches.Rectangle((0, 0), 0, 0, facecolor=fill, label=name))
@@ -589,7 +594,7 @@ def treemap(ax: Axes, x: ArrayLike, y: ArrayLike | None, z: ArrayLike | None, fl
 
 @kind("sunburst", flags={"ann": "the name in each segment with room"}, keywords=("hole",), needs_y=False,
       check=_check_tree, projection="polar")
-def sunburst(ax: Axes, x: ArrayLike, y: ArrayLike | None, z: ArrayLike | None, flags: set[str],
+def sunburst(ax: PolarAxes, x: ArrayLike, y: ArrayLike | None, z: ArrayLike | None, flags: set[str],
              hole: float = 0.3, **kw: Any) -> None:
     """The treemap's hierarchy as rings: x innermost, each segment's angle its count, y and z split it outward, starting
     at 12 o'clock and going clockwise, with the total in the hole. kw: the segments (ax.bar)."""
@@ -608,8 +613,8 @@ def sunburst(ax: Axes, x: ArrayLike, y: ArrayLike | None, z: ArrayLike | None, f
             colour = cycle[i % len(cycle)] if base is None else base
             fill = _shade(colour, d, depth)
             bottom = hole + d * ring
-            ax.bar(start + span / 2, ring, width=span, bottom=bottom, **{"color": fill, "edgecolor": face,
-                                                                         "linewidth": 1, **kw})
+            ax.bar(start + span / 2, ring, width=span, bottom=bottom, **options({"color": fill, "edgecolor": face,
+                                                                                 "linewidth": 1, **kw}))
             if d == 0:
                 # legend handle
                 ax.bar(0, 0, width=0, color=fill, label=name)

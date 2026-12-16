@@ -29,7 +29,7 @@ from .._image import (
 )
 from .._metrics import classes
 from .._spec import kind
-from .._util import cycle_colours, one_each, own_figure, split
+from .._util import cycle_colours, one_each, options, own_figure, split
 from .basic import _levels
 
 # imgrid rows: one per class
@@ -114,7 +114,7 @@ def meanimg(ax: Axes, x: Any, y: ArrayLike | None, z: None, flags: set[str], col
         maps = [np.sqrt(np.clip(sq - mean ** 2, 0, None)) for mean, sq, _ in stats]
         maps = [m.mean(axis=2) if m.ndim == 3 else m for m in maps]
         top = max(float(m.max()) for m in maps) or 1.0
-        shown = [a.imshow(m, **{"cmap": "magma", "vmin": 0, "vmax": top, "interpolation": "nearest", **kw})
+        shown = [a.imshow(m, **options({"cmap": "magma", "vmin": 0, "vmax": top, "interpolation": "nearest", **kw}))
                  for a, m in zip(axs, maps, strict=True)]
         axs[0].figure.colorbar(shown[0], ax=list(axs), label="std", shrink=0.8)
     else:
@@ -143,20 +143,20 @@ def colorhist(ax: Axes, x: Any, y: ArrayLike | None, z: None, flags: set[str], b
     if "map" in flags:
         top = float(hists.max()) or 1.0
         for c, (a, channel) in enumerate(zip(axs, channels, strict=True)):
-            im = a.imshow(hists[:, c], **{"cmap": "magma", "vmin": 0, "vmax": top, "aspect": "auto",
-                                          "extent": (0, 1, len(names) - 0.5, -0.5), "interpolation": "nearest",
-                                          **kw})
+            a.imshow(hists[:, c], **options({"cmap": "magma", "vmin": 0, "vmax": top, "aspect": "auto",
+                                             "extent": (0, 1, len(names) - 0.5, -0.5), "interpolation": "nearest",
+                                             **kw}))
             a.set_yticks(range(len(names)), names if c == 0 else [])
             a.set_title(channel)
             a.set_xlabel("value")
-        axs[0].figure.colorbar(im, ax=list(axs), label="share of pixels", shrink=0.8)
+        axs[0].figure.colorbar(axs[-1].images[0], ax=list(axs), label="share of pixels", shrink=0.8)
         return axs
     colours = cycle_colours()
     for c, (a, channel) in enumerate(zip(axs, channels, strict=True)):
         # past the palette's colours, the lines repeat them dashed
         for g, name in enumerate(names):
-            a.plot(centres, hists[g, c], **{"label": name, "color": colours[g % len(colours)],
-                                            "linestyle": ("-", "--", ":")[g // len(colours) % 3], **kw})
+            a.plot(centres, hists[g, c], **options({"label": name, "color": colours[g % len(colours)],
+                                                    "linestyle": ("-", "--", ":")[g // len(colours) % 3], **kw}))
         a.set_title(channel)
         a.set_xlabel("value")
         a.set_xlim(0, 1)
@@ -222,7 +222,7 @@ def imhist(ax: Axes, x: Any, y: ArrayLike | None, z: None, flags: set[str], n: i
             channels = [(img[..., c], name, CHANNEL_INK[name]) for c, name in enumerate(RGB_NAMES)]
         for values, name, colour in channels:
             share = np.histogram(values, bins=edges)[0] / values.size
-            ln, = right.plot(centres, share, **{"label": name, **({"color": colour} if colour else {}), **kw})
+            ln, = right.plot(centres, share, **options({"label": name, **({"color": colour} if colour else {}), **kw}))
             right.fill_between(centres, share, color=ln.get_color(), alpha=0.15, linewidth=0)
         right.set_xlim(0, 1)
         right.set_ylim(bottom=0)
@@ -272,11 +272,11 @@ def segmask(ax: Axes, x: Any, y: Any, z: Any | None, flags: set[str], n: int | N
         row[2].imshow(np.ma.masked_where(~t, t), cmap=mpl.colors.ListedColormap([true_ink]), alpha=0.3,
                       interpolation="nearest")
         if t.any():
-            row[2].contour(t, levels=[0.5], **{"colors": [true_ink], "linewidths": 1.5, **kw})
+            row[2].contour(t, levels=[0.5], **options({"colors": [true_ink], "linewidths": 1.5, **kw}))
         if g is not None:
             if g.any():
-                row[2].contour(g, levels=[0.5], **{"colors": [guess_ink], "linewidths": 1.5,
-                                                    "linestyles": "--", **kw})
+                row[2].contour(g, levels=[0.5], **options({"colors": [guess_ink], "linewidths": 1.5,
+                                                            "linestyles": "--", **kw}))
             row[2].set_title(f"IoU {iou(t, g):.2f}", fontsize="small")
     grid[0, 0].set_title("image", fontsize="small")
     grid[0, 1].set_title("mask", fontsize="small")
@@ -307,15 +307,14 @@ def saliency(ax: Axes, x: Any, y: Any, z: ArrayLike | None, flags: set[str], n: 
     # a short row per image
     own_figure(ax, 5.2, 0.5 + 2.1 * len(picks))
     grid = split(ax, len(picks), 2, wspace=0.04, hspace=0.12).reshape(len(picks), 2)
-    shown = None
     for row, img, heat, i in zip(grid, take(x, picks), heatmaps(y, picks), picks, strict=True):
         for a in row:
             bare(a)
         show(row[0], img)
         show(row[1], img)
         heat = bilinear(heat, img.shape[:2]) if heat.shape != img.shape[:2] else heat
-        shown = row[1].imshow(heat, **{"cmap": "inferno", "vmin": 0, "vmax": 1, "alpha": alpha,
-                                       "interpolation": "nearest", **kw})
+        row[1].imshow(heat, **options({"cmap": "inferno", "vmin": 0, "vmax": 1, "alpha": alpha,
+                                       "interpolation": "nearest", **kw}))
         row[0].set_ylabel(f"#{i}", rotation=0, ha="right", va="center")
         if captions is not None:
             row[1].set_title(str(captions[i]), fontsize="small")
@@ -323,6 +322,7 @@ def saliency(ax: Axes, x: Any, y: Any, z: ArrayLike | None, flags: set[str], n: 
     if captions is None:
         grid[0, 1].set_title("saliency", fontsize="small")
     # full colour, not the overlay's alpha
+    shown = grid[-1, 1].images[-1]
     scale = mpl.cm.ScalarMappable(norm=shown.norm, cmap=shown.get_cmap())
     grid[0, 1].figure.colorbar(scale, ax=list(grid[:, 1]), label="saliency", shrink=0.8)
     return grid.ravel()

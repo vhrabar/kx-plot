@@ -2,8 +2,10 @@
 import pickle
 import re
 from collections.abc import Callable, Iterator
+from pathlib import Path
 from typing import Any
 
+import matplotlib.pyplot as plt
 import narwhals.stable.v2 as nw
 import numpy as np
 import pandas as pd
@@ -362,3 +364,21 @@ def test_unknown_kind(fn) -> None:  # noqa: ANN001
 def test_kind_names_stay_unique_tokens(name: str) -> None:
     with pytest.raises(ValueError, match="taken"):
         kx._spec.kind(name)(lambda *a: None)
+
+
+# ---------- subfigures ----------
+@pytest.mark.parametrize("draw", [
+    lambda ax: kx.plot(X, Y, "line-tight", ax=ax),
+    lambda ax: kx.plot(DF, "t", "speed", "line-facet-tight", facet="group", ax=ax),
+    lambda ax: kx.plot(DF[["speed", "accel"]], "pair", ax=ax),
+], ids=["tight", "facet", "panels"])
+def test_a_subfigure_keeps_the_size_of_its_figure(draw: Callable[[Axes], object]) -> None:
+    fig = plt.figure(figsize=(8, 4))
+    draw(fig.subfigures(1, 2)[0].subplots())
+    assert tuple(fig.get_size_inches()) == (8, 4)
+
+
+def test_save_writes_the_whole_figure_of_axes_in_a_subfigure(tmp_path: Path) -> None:
+    fig = plt.figure(figsize=(8, 4))
+    path = kx.save(str(tmp_path / "fig.png"), fig.subfigures(1, 2)[0].subplots(), dpi=50, bbox_inches=None)
+    assert plt.imread(path).shape[:2] == (200, 400)

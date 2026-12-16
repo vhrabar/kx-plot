@@ -5,13 +5,17 @@ from typing import Any
 import matplotlib as mpl
 import narwhals.stable.v2 as nw
 import numpy as np
+import pandas as pd
 from matplotlib.axes import Axes
 from matplotlib.axis import Axis
 from matplotlib.cm import ScalarMappable
 from matplotlib.colorbar import Colorbar
+from matplotlib.figure import Figure
+from matplotlib.typing import ColorType
 from numpy.typing import ArrayLike
 
 from ._frame import column, name
+from .typing import AxesArray
 
 # flags for numeric values on a colour scale
 COLOUR = ("nocb", "sym", "logc")
@@ -34,6 +38,13 @@ def categories(z: ArrayLike) -> list[Any] | None:
     if s.dtype.is_numeric() or s.dtype == nw.Duration:
         return None
     return sorted(s.drop_nulls().unique().to_list(), key=str)
+
+
+def options(kw: dict[str, Any]) -> dict[str, Any]:
+    """Keywords for a matplotlib call, kx's defaults with the caller's over them:
+    ax.plot(x, **options({"lw": 2, **kw})). It returns kw as it is; the type is the point, since a checker cannot
+    match a dict of mixed values with matplotlib's parameters."""
+    return kw
 
 
 def same_length(n: int, m: int, a: str = "x", b: str = "y", what: str = "values") -> None:
@@ -64,7 +75,7 @@ def dot_size(scale: float = 0.5) -> float:
     return scale * mpl.rcParams["lines.markersize"] ** 2
 
 
-def ink(rgba: tuple[float, ...]) -> str:
+def ink(rgba: ColorType) -> str:
     """Black on a light colour, white on a dark one (relative luminance), for text on a cell or a slice."""
     r, g, b = (c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in mpl.colors.to_rgba(rgba)[:3])
     return "black" if 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.18 else "white"
@@ -103,7 +114,7 @@ def diagonal(ax: Axes, x: ArrayLike, y: ArrayLike, flags: set[str]) -> None:
 MAX_TICKS = 1000
 
 
-def name_ticks(axis: Axis, labels: Sequence[Any]) -> None:
+def name_ticks(axis: Axis, labels: Sequence[Any] | np.ndarray | pd.Index) -> None:
     """A tick and label per category at 0, 1, ...; past MAX_TICKS, where labels are an unreadable smear that takes
     matplotlib minutes, about 50 of them evenly spaced."""
     at = range(0, len(labels), 1 if len(labels) <= MAX_TICKS else -(-len(labels) // 50))
@@ -112,17 +123,17 @@ def name_ticks(axis: Axis, labels: Sequence[Any]) -> None:
 
 def own_figure(ax: Axes, width: float | None = None, height: float | None = None) -> None:
     """A figure with no axes but ax gets this size in inches, if given, and a constrained layout unless it has one.
-    A cell of a bigger figure leaves that figure as it is."""
+    A cell of a bigger figure leaves that figure as it is, and so does a subfigure."""
     fig = ax.figure
-    if len(fig.axes) != 1:
+    if not isinstance(fig, Figure) or len(fig.axes) != 1:
         return
-    if width is not None:
+    if width is not None and height is not None:
         fig.set_size_inches(width, height)
     if fig.get_layout_engine() is None:
         fig.set_layout_engine("constrained")
 
 
-def split(ax: Axes, rows: int, cols: int, projection: str | None = None, **kw: Any) -> np.ndarray:
+def split(ax: Axes, rows: int, cols: int, projection: str | None = None, **kw: Any) -> AxesArray:
     """ax's area as rows x cols new axes, flat and row by row; ax itself is removed. The panels stay inside ax's
     cell, so a kind with several panels works in a kx.grid panel too. kw: subgridspec (wspace=, width_ratios=)."""
     spec = ax.get_subplotspec()
@@ -158,11 +169,13 @@ def spread(labels: list[mpl.text.Annotation]) -> None:
     if not labels:
         return
     ax = labels[0].axes
+    if ax is None:
+        return
     to_pt = 72 / ax.figure.dpi
     # in points, where each line ends; y alone, x may be a category
     ends = np.array([ax.transData.transform((ax.viewLim.x0, float(a.xy[1])))[1] * to_pt
                      for a in labels])
-    gap = ENDLAB_GAP * max(a.get_fontsize() for a in labels)
+    gap = ENDLAB_GAP * max(float(a.get_fontsize()) for a in labels)
     # bottom to top
     blocks = [[i] for i in np.argsort(ends, kind="stable")]
 
@@ -187,7 +200,7 @@ def endlabels(ax: Axes) -> list[mpl.text.Annotation]:
     """endlab: each labelled line's name at its last finite point, in its colour, instead of a legend."""
     labels = []
     for ln in ax.lines:
-        name = ln.get_label()
+        name = str(ln.get_label())
         ys = np.asarray(ln.get_ydata(), dtype=float)
         keep = np.flatnonzero(np.isfinite(ys))
         if name.startswith("_") or not len(keep):
@@ -195,8 +208,8 @@ def endlabels(ax: Axes) -> list[mpl.text.Annotation]:
         xy = (np.asarray(ln.get_xdata())[keep[-1]], ys[keep[-1]])
         labels.append(ax.annotate(name, xy, xytext=(ENDLAB_PAD, 0), textcoords="offset points", ha="left",
                                   va="center", color=ln.get_color(), annotation_clip=False))
-    if ax.get_legend() is not None:
-        ax.get_legend().remove()
+    if (legend := ax.get_legend()) is not None:
+        legend.remove()
     # once now, so that a layout measured before the first draw sees them spaced; _Spread repeats it at each draw
     spread(labels)
     ax.add_artist(_Spread(labels))

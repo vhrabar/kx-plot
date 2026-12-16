@@ -5,6 +5,7 @@ needed
 import math
 from collections.abc import Iterable
 from statistics import NormalDist
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -151,7 +152,7 @@ def holm(p: ArrayLike) -> np.ndarray:
     return out
 
 
-def _sorted(values: list) -> list:
+def _sorted(values: list[Any]) -> list[Any]:
     """values in order (numbers by size, text alphabetically); mixed types by their text."""
     try:
         return sorted(values)
@@ -260,7 +261,8 @@ def leaves(z: ArrayLike) -> list[int]:
     """The leaf order of a linkage, left to right, as scipy's leaves_list and the dendrogram draw it."""
     z = np.asarray(z)
     n = len(z) + 1
-    order, stack = [], [2 * n - 2]
+    order: list[int] = []
+    stack = [2 * n - 2]
     while stack:
         node = stack.pop()
         if node < n:

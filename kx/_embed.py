@@ -1,7 +1,7 @@
 """kx.embed: project a table or images to 2-D (PCA, t-SNE or UMAP) and plot it with the embed kind."""
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, cast
 
 import narwhals.stable.v2 as nw
 import numpy as np
@@ -33,8 +33,9 @@ def embed(data: DataFrame | ArrayLike, method: str = "pca", by: Column | str | N
         raise TypeError(f"method='pca' takes no options, got {sorted(kw)}")
     features, by = _features(wrap(data), wrap(by))
     coords, names = _project(features, method, seed, kw)
-    axes = plot(pd.Series(coords[:, 0], name=names[0]), pd.Series(coords[:, 1], name=names[1]),
-                spec="-".join(["embed", *([spec] if spec else [])]), by=by, ax=ax, title=title)
+    axes = cast("Axes", plot(pd.Series(coords[:, 0], name=names[0]), pd.Series(coords[:, 1], name=names[1]),
+                spec="-".join(["embed", *([spec] if spec else [])]), by=by, ax=ax, title=title))
+    # pyrefly: ignore[missing-attribute]
     axes.embedding = coords
     return axes
 

@@ -16,13 +16,14 @@ from ._metrics import classes
 from ._plot import plot
 from ._spec import parse
 from ._theme import style_path
-from .typing import Column, DataFrame
+from .typing import AxesArray, Column, DataFrame
 
 # a numeric y with more distinct values than this is a regression
 LABELS = 10
 
 
-def evaluate(y_true: Column, *scores: Column | DataFrame, spec: str = "", pos: Any = None, **kw: Any) -> np.ndarray:
+def evaluate(y_true: Column, *scores: Column | DataFrame, spec: str = "", pos: object = None,
+             **kw: Any) -> AxesArray:
     """A model report in one figure: kx.evaluate(y_true, score) or kx.evaluate(y_true, gbm, logreg).
     The task comes from the data:
 
@@ -60,7 +61,7 @@ def evaluate(y_true: Column, *scores: Column | DataFrame, spec: str = "", pos: A
     return axs
 
 
-def _task(y: ArrayLike, scores: tuple) -> str:
+def _task(y: ArrayLike, scores: tuple[Any, ...]) -> str:
     if any(np.ndim(s) == 2 and np.shape(s)[1] > 1 for s in scores):
         return "multiclass"
     v = pd.Series(np.asarray(y).ravel())
@@ -69,12 +70,12 @@ def _task(y: ArrayLike, scores: tuple) -> str:
     return "binary"
 
 
-def _binary(y: ArrayLike, scores: list) -> list[tuple[str, tuple, str]]:
+def _binary(y: ArrayLike, scores: list[Any]) -> list[tuple[str, tuple[Any, ...], str]]:
     return [("ROC", (y, *scores), "roc"), ("precision-recall", (y, *scores), "pr"),
             ("calibration", (y, *scores), "calib"), (f"scores by class: {name(scores[0])}", (y, scores[0]), "proba")]
 
 
-def _multiclass(y: ArrayLike, scores: list) -> list[tuple[str, tuple, str]]:
+def _multiclass(y: ArrayLike, scores: list[Any]) -> list[tuple[str, tuple[Any, ...], str]]:
     score = scores[0]
     found = classes(y)
     cols = list(score.columns) if isinstance(score, (pd.DataFrame, nw.DataFrame)) else None
@@ -85,7 +86,7 @@ def _multiclass(y: ArrayLike, scores: list) -> list[tuple[str, tuple, str]]:
             ("score of the true class", (y, score), "proba")]
 
 
-def _regression(y: ArrayLike, scores: list) -> list[tuple[str, tuple, str]]:
+def _regression(y: ArrayLike, scores: list[Any]) -> list[tuple[str, tuple[Any, ...], str]]:
     actual, predicted = np.asarray(y, dtype=float).ravel(), np.asarray(scores[0], dtype=float).ravel()
     return [("predicted vs actual", (y, scores[0]), "pva"), ("residuals", (y, scores[0]), "resid"),
             ("residual distribution", (pd.Series(actual - predicted, name="residual"),), "hist")]

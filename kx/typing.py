@@ -1,10 +1,14 @@
 """
-The input types of kx's functions, as the signatures and the docs name them.
+The types in kx's signatures: the data it takes, the axes it returns, and the names it ships.
 """
+import numpy as np
 from narwhals.typing import IntoDataFrame, IntoSeries
-from numpy.typing import ArrayLike
+from numpy.typing import ArrayLike, NDArray
 
-__all__ = ["Column", "DataFrame", "Series"]
+from ._names import ArraysName, CmapName, DatasetName, KindName, PaletteName, TableName, ThemeName
+
+__all__ = ["ArraysName", "AxesArray", "CmapName", "Column", "DataFrame", "DatasetName", "KindName",
+           "PaletteName", "Series", "TableName", "ThemeName"]
 
 DataFrame = IntoDataFrame
 """A dataframe of any library narwhals supports: pandas, polars, pyarrow, modin, cuDF, ..."""
@@ -14,3 +18,6 @@ Series = IntoSeries
 
 Column = Series | ArrayLike
 """One column of data: a ``Series``, a numpy array or a list."""
+
+AxesArray = NDArray[np.object_]
+"""A flat array of matplotlib ``Axes``, one per panel."""

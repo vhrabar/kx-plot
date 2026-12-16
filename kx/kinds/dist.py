@@ -11,7 +11,7 @@ from numpy.typing import ArrayLike
 
 from .. import _stats
 from .._spec import kind
-from .._util import dot_size, label, same_length
+from .._util import dot_size, label, options, same_length
 from .basic import _levels
 
 
@@ -91,13 +91,14 @@ def _hist(ax: Axes, series: list[tuple[np.ndarray, str]], edges: np.ndarray, fla
     """Every series on the same edges: overlaid, or stack / norm / cum as in hist."""
     values, names = [v for v, _ in series], [n for _, n in series]
     if "stack" in flags:
-        ax.hist(values, edges, **{"histtype": "barstacked", "label": names,
-                                  "density": "norm" in flags, "cumulative": "cum" in flags, **kw})
+        ax.hist(values, edges.tolist(), **options({"histtype": "barstacked", "label": names,
+                                          "density": "norm" in flags, "cumulative": "cum" in flags, **kw}))
     else:
         # overlaid cumulative fills hide each other: outlines instead
         look = {"histtype": "step", "linewidth": 1.5} if "cum" in flags else {"alpha": 0.6}
         for v, n in zip(values, names, strict=True):
-            ax.hist(v, edges, **{"label": n, "density": "norm" in flags, "cumulative": "cum" in flags, **look, **kw})
+            ax.hist(v, edges.tolist(), **options({"label": n, "density": "norm" in flags, "cumulative": "cum" in flags,
+                                         **look, **kw}))
 
 
 def density(v: np.ndarray, grid: np.ndarray, bw: float) -> np.ndarray:
@@ -133,7 +134,7 @@ def kde(ax: Axes, x: ArrayLike, y: ArrayLike | None, z: ArrayLike | None, flags:
     _need(series, "kde", 2)
     grid, curves = _densities(series)
     for (_, n), d in zip(series, curves, strict=True):
-        ln, = ax.plot(grid, d, **{"label": n, **kw})
+        ln, = ax.plot(grid, d, **options({"label": n, **kw}))
         ax.fill_between(grid, d, color=ln.get_color(), alpha=0.15, linewidth=0)
     ax.set_ylim(bottom=0)
     _vlines(ax, series, flags)
@@ -159,7 +160,7 @@ def ridge(ax: Axes, x: ArrayLike, y: ArrayLike | None, z: ArrayLike | None, flag
         base = len(series) - 1 - i
         top = base + d * scale
         ax.fill_between(grid, base, top, color=f"C{i}", alpha=0.7, linewidth=0, zorder=2 * i + 1)
-        ax.plot(grid, top, **{"color": f"C{i}", "label": n, "zorder": 2 * i + 2, **kw})
+        ax.plot(grid, top, **options({"color": f"C{i}", "label": n, "zorder": 2 * i + 2, **kw}))
         for stat, fn, style in (("mean", np.mean, "--"), ("median", np.median, ":")):
             if stat in flags:
                 at = fn(v)
@@ -180,7 +181,7 @@ def ecdf(ax: Axes, x: ArrayLike, y: ArrayLike | None, z: ArrayLike | None, flags
     _need(series, "ecdf", 1)
     for v, n in series:
         v = np.sort(v)
-        ax.step(np.r_[v[0], v], np.arange(len(v) + 1) / len(v), **{"where": "post", "label": n, **kw})
+        ax.step(np.r_[v[0], v], np.arange(len(v) + 1) / len(v), **options({"where": "post", "label": n, **kw}))
     ax.set_ylim(0, 1.02)
     _vlines(ax, series, flags)
     if by is not None:
@@ -263,9 +264,9 @@ def box(ax: Axes, x: ArrayLike, y: ArrayLike | None, z: ArrayLike | None, flags:
     # whiskers and medians in the theme's ink, not black on dark
     ink = plt.rcParams["text.color"]
     line = {"color": ink}
-    parts = ax.boxplot([v for v, _ in series], **{"patch_artist": True, "boxprops": {"edgecolor": ink},
-                                                  "medianprops": line, "whiskerprops": line, "capprops": line,
-                                                  "flierprops": {"markeredgecolor": ink}, **kw})
+    parts = ax.boxplot([v for v, _ in series], **options({"patch_artist": True, "boxprops": {"edgecolor": ink},
+                                                          "medianprops": line, "whiskerprops": line, "capprops": line,
+                                                          "flierprops": {"markeredgecolor": ink}, **kw}))
     for i, patch in enumerate(parts["boxes"]):
         # alpha on the fill only, edge stays solid
         patch.set_facecolor((*mpl.colors.to_rgb(f"C{i}"), 0.7))
@@ -282,8 +283,9 @@ def violin(ax: Axes, x: ArrayLike, y: ArrayLike | None, z: ArrayLike | None, fla
     series = _split(x, y, z, by)
     _need(series, "violin", 2)
     values = [v for v, _ in series]
-    parts = ax.violinplot(values, **{"showextrema": False, **kw})
-    for i, body in enumerate(parts["bodies"]):
+    parts = ax.violinplot(values, **options({"showextrema": False, **kw}))
+    bodies: Any = parts["bodies"]
+    for i, body in enumerate(bodies):
         body.set(facecolor=f"C{i}", edgecolor=f"C{i}", alpha=0.6)
     pos = np.arange(1, len(values) + 1)
     q1, med, q3 = np.array([np.percentile(v, [25, 50, 75]) for v in values]).T
@@ -307,7 +309,7 @@ def strip(ax: Axes, x: ArrayLike, y: ArrayLike | None, z: ArrayLike | None, flag
     size = dot_size()
     for i, (v, n) in enumerate(series):
         ax.scatter(i + 1 + rng.uniform(-jitter, jitter, len(v)), v,
-                   **{"s": size, "color": f"C{i}", "alpha": 0.6, "linewidth": 0, "label": n, **kw})
+                   **options({"s": size, "color": f"C{i}", "alpha": 0.6, "linewidth": 0, "label": n, **kw}))
     _per_group(ax, series, flags, by)
 
 
@@ -331,7 +333,7 @@ def errbar(ax: Axes, x: ArrayLike, y: ArrayLike | None, z: ArrayLike | None, fla
     pos = np.arange(1, len(series) + 1)
     for i, (p, m, (_, n)) in enumerate(zip(pos, means, series, strict=True)):
         ax.errorbar(p, m, yerr=[[m - lo[i]], [hi[i] - m]],
-                    **{"fmt": "o", "color": f"C{i}", "capsize": 4, "elinewidth": 1.5, "label": n, **kw})
+                    **options({"fmt": "o", "color": f"C{i}", "capsize": 4, "elinewidth": 1.5, "label": n, **kw}))
         if "ann" in flags:
             ax.annotate(f"{m:.3g}", (p, m), xytext=(6, 0), textcoords="offset points", va="center",
                         color=plt.rcParams["text.color"], fontsize="small")
@@ -358,7 +360,7 @@ def qq(ax: Axes, x: ArrayLike, y: ArrayLike | None, z: ArrayLike | None, flags: 
     for i, (v, n) in enumerate(series):
         v = np.sort(v)
         theory = np.array([normal.inv_cdf((k - 0.5) / len(v)) for k in range(1, len(v) + 1)])
-        ax.scatter(theory, v, **{"s": size, "color": f"C{i}", "label": n, "zorder": 3, **kw})
+        ax.scatter(theory, v, **options({"s": size, "color": f"C{i}", "label": n, "zorder": 3, **kw}))
         q1, q3 = np.percentile(v, [25, 75])
         slope = (q3 - q1) / (z3 - z1)
         ends = theory[[0, -1]]

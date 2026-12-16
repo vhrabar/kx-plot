@@ -10,7 +10,7 @@ from numpy.typing import ArrayLike
 from ._util import same_length, whole
 
 
-def binary(y: ArrayLike, pos: Any = None) -> np.ndarray:
+def binary(y: ArrayLike, pos: object = None) -> np.ndarray:
     """y as a 0/1 int array: pos is positive, the rest negative. Without pos, 1/True is positive, else the later of
     two labels in sorted order."""
     v = np.asarray(y).ravel()
@@ -80,14 +80,14 @@ def pr_curve(y: ArrayLike, s: ArrayLike) -> tuple[np.ndarray, np.ndarray, np.nda
     return np.r_[1, tps / (tps + fps)], np.r_[0, tps / pos], np.r_[np.inf, thr]
 
 
-def roc_auc(y_true: ArrayLike, score: ArrayLike, pos: Any = None) -> float:
+def roc_auc(y_true: ArrayLike, score: ArrayLike, pos: object = None) -> float:
     """Area under the ROC curve, by trapezoids: 1 is a perfect ranking, 0.5 a random one. pos= names the positive
     label; without it 1/True is positive, else the later of two labels in sorted order."""
     fpr, tpr, _ = roc_curve(binary(y_true, pos), score)
     return float(np.sum(np.diff(fpr) * (tpr[1:] + tpr[:-1]) / 2))
 
 
-def pr_ap(y_true: ArrayLike, score: ArrayLike, pos: Any = None) -> float:
+def pr_ap(y_true: ArrayLike, score: ArrayLike, pos: object = None) -> float:
     """Average precision: the step sum Σ (Rₙ - Rₙ₋₁) Pₙ over thresholds, as scikit-learn computes it.
     Trapezoids would overstate it. pos= names the positive label, as in roc_auc."""
     precision, recall, _ = pr_curve(binary(y_true, pos), score)

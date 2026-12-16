@@ -4,7 +4,10 @@ import os
 import sys
 import warnings
 from collections.abc import Callable
-from typing import Any
+from typing import ParamSpec, TypeVar
+
+P = ParamSpec("P")
+R = TypeVar("R")
 
 PACKAGE = os.path.dirname(os.path.abspath(__file__)) + os.sep
 _WARNED: set[str] = set()
@@ -28,11 +31,12 @@ def warn(old: str, new: str) -> None:
     _WARNED.add(old)
 
 
-def renamed(**names: str) -> Callable:
-    """Decorator for a function whose keywords were renamed, old='new': the old ones still work, and warn."""
-    def decorate(fn: Callable) -> Callable:
+def renamed(**names: str) -> Callable[[Callable[P, R]], Callable[P, R]]:
+    """Decorator for a function whose keywords were renamed, old='new': the old ones still work, and warn.
+    A type checker sees the new names only."""
+    def decorate(fn: Callable[P, R]) -> Callable[P, R]:
         @functools.wraps(fn)
-        def call(*args: Any, **kw: Any) -> Any:
+        def call(*args: P.args, **kw: P.kwargs) -> R:
             for old, new in names.items():
                 if old in kw:
                     if new in kw:

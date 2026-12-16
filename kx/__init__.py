@@ -62,7 +62,7 @@ import importlib.metadata
 import inspect
 import os
 import re
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from matplotlib.axes import Axes
 
@@ -77,7 +77,7 @@ from ._metrics import pr_ap, roc_auc
 from ._overview import overview
 from ._plot import plot
 from ._save import save
-from ._spec import COMMON, KINDS, Spec, SpecError, all_flags, parse
+from ._spec import COMMON, KINDS, Kind, Spec, SpecError, all_flags, parse
 from ._theme import (
     cmaps,
     context,
@@ -88,7 +88,7 @@ from ._theme import (
     themes,
     use,
 )
-from .typing import DataFrame
+from .typing import AxesArray, DataFrame, KindName
 
 __all__ = ["KxDeprecationWarning", "Spec", "SpecError", "__version__", "cmaps", "context",
            "cramers", "datasets", "embed", "evaluate", "grammar", "grid", "load", "missing", "overview", "palette",
@@ -117,21 +117,23 @@ __version__ = _version()
 _MOVED = {"styles": "themes", **dict.fromkeys(("BREWER_CMAPS", "BUILTIN_CMAPS", "VENDORED_CMAPS"), "cmaps")}
 
 
-def __getattr__(name: str) -> Any:
-    """The names that left kx for 1.0, with a warning: they work until 2.0."""
-    if name not in _MOVED:
-        raise AttributeError(f"module 'kx' has no attribute {name!r}")
-    warn(f"kx.{name}", f"kx.{_MOVED[name]}()")
-    return themes if name == "styles" else getattr(_theme, name)
+# hidden from type checkers, which would take any name on kx as found
+if not TYPE_CHECKING:
+    def __getattr__(name: str) -> Any:
+        """The names that left kx for 1.0, with a warning: they work until 2.0."""
+        if name not in _MOVED:
+            raise AttributeError(f"module 'kx' has no attribute {name!r}")
+        warn(f"kx.{name}", f"kx.{_MOVED[name]}()")
+        return themes if name == "styles" else getattr(_theme, name)
 
 
-def _kind(name: str):  # noqa: ANN202
+def _kind(name: str) -> Kind:
     if name not in KINDS:
         raise ValueError(f"unknown kind {name!r}. Available: {sorted(KINDS)}")
     return KINDS[name]
 
 
-def grammar(kind: str | None = None) -> None:
+def grammar(kind: KindName | None = None) -> None:
     """Print the valid tokens for kx.plot specs, or what one kind draws and the flags and keywords it takes."""
     if kind:
         k = _kind(kind)
@@ -162,7 +164,7 @@ def _table(title: str, texts: dict[str, str]) -> None:
         print(f"{title}:", *(f"  {name:{width}}  {text}" for name, text in texts.items()), sep="\n")
 
 
-def source(kind: str | None = None) -> None:
+def source(kind: KindName | None = None) -> None:
     """Print the code that draws one kind, or every file in this package."""
     if kind:
         print(inspect.getsource(_kind(kind).draw))
@@ -173,7 +175,7 @@ def source(kind: str | None = None) -> None:
             print(f"# ---------- kx/{os.path.relpath(p, here)} ----------\n{f.read()}")
 
 
-def missing(df: DataFrame, spec: str = "", **kw: Any) -> Axes:
+def missing(df: DataFrame, spec: str = "", **kw: Any) -> Axes | AxesArray:
     """The share of missing values in each column, labelled: kx.plot(df, 'missing-ann-' + spec).
     kx.missing(df, 'dark-wrap') adds a theme and flags; other keywords (title=, ax=, ...) go to kx.plot."""
     return plot(df, "-".join(["missing", "ann", *([spec] if spec else [])]), **kw)

@@ -29,7 +29,7 @@ from .._metrics import (
 )
 from .._metrics import gain as gains
 from .._spec import kind
-from .._util import COLOUR, categories, colorbar, dot_size, label, one_each, same_length, whole
+from .._util import COLOUR, categories, colorbar, dot_size, label, one_each, options, same_length, whole
 from .basic import _bars, _check_scatter, _legend_right, _levels, _points, band, scatter
 from .dist import _hist
 from .table import _matrix, hexbin
@@ -72,9 +72,9 @@ def cm(ax: Axes, x: ArrayLike, y: ArrayLike, z: None, flags: set[str], **kw: Any
     # a class never true has no row total: its cells stay blank
     if "norm" in flags:
         frame = frame.div(frame.sum(axis=1).replace(0, np.nan), axis=0)
-        _matrix(ax, frame, flags, "share of true class", "{:.0%}", **{"vmin": 0, "vmax": 1, **kw})
+        _matrix(ax, frame, flags, "share of true class", "{:.0%}", **options({"vmin": 0, "vmax": 1, **kw}))
     else:
-        _matrix(ax, frame, flags, "count", "{:g}", **{"vmin": 0, **kw})
+        _matrix(ax, frame, flags, "count", "{:g}", **options({"vmin": 0, **kw}))
 
 
 def _check_scores(y: ArrayLike, z: ArrayLike | None, flags: set[str]) -> None:
@@ -120,7 +120,7 @@ def _unit(ax: Axes, xlabel: str, ylabel: str, loc: str) -> None:
     ax.set_ylim(0, 1)
     ax.set_xlabel(xlabel)
     ax.set_ylabel(ylabel)
-    ax.legend(loc=loc)
+    ax.legend(**options({"loc": loc}))
 
 
 @kind("roc", keywords=("pos",), check=_check_scores)
@@ -132,7 +132,7 @@ def roc(ax: Axes, x: ArrayLike, y: ArrayLike, z: ArrayLike | None, flags: set[st
     kw: the curves (ax.plot)."""
     for t, s, name in _scored(x, y, z, pos):
         fpr, tpr, _ = roc_curve(t, s)
-        ax.plot(fpr, tpr, **{"label": f"{name} (AUC {roc_auc(t, s):.2f})", **kw})
+        ax.plot(fpr, tpr, **options({"label": f"{name} (AUC {roc_auc(t, s):.2f})", **kw}))
     _chance(ax, [0, 1], [0, 1])
     ax.set_aspect("equal")
     _unit(ax, "false positive rate", "true positive rate", "lower right")
@@ -151,8 +151,8 @@ def pr(ax: Axes, x: ArrayLike, y: ArrayLike, z: ArrayLike | None, flags: set[str
     for t, s, name in curves:
         precision, recall, _ = pr_curve(t, s)
         # steps-pre: the steps that average precision sums
-        ln, = ax.plot(recall, precision, **{"drawstyle": "steps-pre",
-                                            "label": f"{name} (AP {pr_ap(t, s):.2f})", **kw})
+        ln, = ax.plot(recall, precision, **options({"drawstyle": "steps-pre",
+                                                    "label": f"{name} (AP {pr_ap(t, s):.2f})", **kw}))
         if not shared:
             _chance(ax, [0, 1], [t.mean()] * 2, ln.get_color())
     if shared:
@@ -170,7 +170,8 @@ def calib(ax: Axes, x: ArrayLike, y: ArrayLike, z: ArrayLike | None, flags: set[
     curves = [(name, *calibration(t, s, bins), brier(t, s)) for t, s, name in _scored(x, y, z, pos)]
     most = max(n.max() for _, _, _, n, _ in curves)
     for name, mean, rate, n, score in curves:
-        ln, = ax.plot(mean, rate, **{"marker": "", "clip_on": False, "label": f"{name} (Brier {score:.3f})", **kw})
+        ln, = ax.plot(mean, rate, **options({"marker": "", "clip_on": False,
+                                             "label": f"{name} (Brier {score:.3f})", **kw}))
         # not clipped: the dots at 0 and 1 are drawn whole
         ax.scatter(mean, rate, s=10 + 90 * n / most, color=ln.get_color(), zorder=3, clip_on=False)
     _chance(ax, [0, 1], [0, 1])
@@ -233,7 +234,7 @@ def thresh(ax: Axes, x: ArrayLike, y: ArrayLike, z: None, flags: set[str], pos: 
     A row is positive when its score is at or above the threshold. kw: the three lines (ax.plot)."""
     thr, precision, recall, f1 = thresholds(binary(x, pos), y)
     for values, name in ((precision, "precision"), (recall, "recall"), (f1, "F1")):
-        ax.plot(thr, values, **{"label": name, **kw})
+        ax.plot(thr, values, **options({"label": name, **kw}))
     if "best" in flags:
         # ties: the highest threshold, the fewest positives
         i = int(np.argmax(f1))
@@ -253,9 +254,9 @@ def _ranked(ax: Axes, x: ArrayLike, y: ArrayLike, z: ArrayLike | None, lift: boo
         taken, found = gains(t, s)
         # found / taken, from the first rows taken on
         if lift:
-            ln, = ax.plot(taken[1:], found[1:] / taken[1:], **{"label": name, **kw})
+            ln, = ax.plot(taken[1:], found[1:] / taken[1:], **options({"label": name, **kw}))
         else:
-            ln, = ax.plot(taken, found, **{"label": name, **kw})
+            ln, = ax.plot(taken, found, **options({"label": name, **kw}))
             if not shared:
                 _chance(ax, [0, t.mean(), 1], [0, 1, 1], ln.get_color())
     if lift:
@@ -364,7 +365,7 @@ def imp(ax: Axes, x: ArrayLike, y: ArrayLike, z: ArrayLike | None, flags: set[st
         raise ValueError("importance has NaN or inf values; drop those features first")
     order = np.argsort(-values, kind="stable")[:top]
     err = {} if spread is None else {"xerr": spread[order], "ecolor": plt.rcParams["text.color"], "capsize": 3}
-    _bars(ax, names[order], [(label(y, "importance"), values[order])], set(), True, **{**err, **kw})
+    _bars(ax, names[order], [(label(y, "importance"), values[order])], set(), True, **options({**err, **kw}))
     # largest on top
     ax.invert_yaxis()
     ax.set_ylabel(_feature_label(label(x, "feature"), top, len(names)))
@@ -390,17 +391,19 @@ def loss(ax: Axes, x: Any, y: None, z: None, flags: set[str], **kw: Any) -> None
         raise ValueError("kind 'loss' needs at least one metric column besides 'epoch'")
     metric = next((c for c in cols if not c.startswith("val_")), cols[0])
     pair = [c for c in (metric, f"val_{metric}") if c in cols]
+    colour = "C0"
     for c in pair:
         style = {"linestyle": "--"} if c.startswith("val_") and c != metric else {}
         values = np.asarray(x.get_column(c).to_numpy(), dtype=float)
-        ln, = ax.plot(epochs, values, **{"label": c, "color": "C0", **style, **kw})
+        ln, = ax.plot(epochs, values, **options({"label": c, "color": "C0", **style, **kw}))
+        colour = ln.get_color()
     if "best" in flags:
         # the validation curve when there is one
         watch = pair[-1]
         values = np.asarray(x.get_column(watch).to_numpy(), dtype=float)
         high = any(h in watch.lower() for h in HIGH)
         i = int(np.nanargmax(values) if high else np.nanargmin(values))
-        ax.plot(epochs[i], values[i], marker="o", color=ln.get_color(), zorder=3)
+        ax.plot(epochs[i], values[i], marker="o", color=colour, zorder=3)
         _best(ax, epochs[i], f"best {watch} {values[i]:.3g} at epoch {epochs[i]}")
     ax.set_xlabel("epoch")
     ax.set_ylabel(metric.removeprefix("val_"))
@@ -440,7 +443,7 @@ def folds(ax: Axes, x: Any, y: None, z: None, flags: set[str], metric: str = "sc
     if "paired" in flags:
         for k, name in enumerate(names):
             ax.plot(scores[k], rows[k], color=ink, alpha=0.3, linewidth=1, zorder=1, label=f"fold {name}")
-    ax.plot(scores.ravel(), rows.ravel(), **{"linestyle": "", "marker": "o", "color": "C0", "zorder": 2, **kw})
+    ax.plot(scores.ravel(), rows.ravel(), **options({"linestyle": "", "marker": "o", "color": "C0", "zorder": 2, **kw}))
     ax.vlines(mean, np.arange(len(order)) - 0.3, np.arange(len(order)) + 0.3, color=ink, linewidth=2, zorder=3)
     if "ann" in flags:
         for i, (m, sd) in enumerate(zip(mean, std, strict=True)):
@@ -521,7 +524,7 @@ def shap(ax: Axes, x: Any, y: Any, z: None, flags: set[str], top: int = 20, **kw
         v = values[:, j]
         rows = i + _swarm(v)
         if matrix is None:
-            ax.scatter(v, rows, **{"s": 8, "color": "C0", "linewidths": 0, **kw})
+            ax.scatter(v, rows, **options({"s": 8, "color": "C0", "linewidths": 0, **kw}))
             continue
         f = matrix[:, j]
         known = ~np.isnan(f)
@@ -530,8 +533,8 @@ def shap(ax: Axes, x: Any, y: Any, z: None, flags: set[str], top: int = 20, **kw
             lo, hi = f[known].min(), f[known].max()
         scaled = np.clip((f - lo) / (hi - lo), 0, 1) if hi > lo else np.full(len(f), 0.5)
         ax.scatter(v[~known], rows[~known], s=8, color="0.6", linewidths=0)
-        ax.scatter(v[known], rows[known], **{"s": 8, "c": scaled[known], "cmap": cmap, "vmin": 0, "vmax": 1,
-                                             "linewidths": 0, **kw})
+        ax.scatter(v[known], rows[known], **options({"s": 8, "c": scaled[known], "cmap": cmap, "vmin": 0, "vmax": 1,
+                                                     "linewidths": 0, **kw}))
     ax.axvline(0, color=plt.rcParams["text.color"], linewidth=1, alpha=0.6, zorder=0)
     ax.set_yticks(range(len(order)), [names[j] for j in order])
     ax.set_ylim(len(order) - 0.5, -0.5)
@@ -567,7 +570,7 @@ def _cv(ax: Axes, x: ArrayLike, y: ArrayLike, z: ArrayLike | None, xlabel: str, 
         mean, std = _folds(scores, len(xs), name)
         # one fold: a line without a band
         if std is None:
-            ax.plot(xs, mean, **{"label": name, **kw})
+            ax.plot(xs, mean, **options({"label": name, **kw}))
         else:
             band(ax, xs, pd.Series(mean, name=name), std, set(), **kw)
             # one legend entry per curve, not per band
@@ -601,7 +604,7 @@ def elbow(ax: Axes, x: ArrayLike, y: ArrayLike, z: ArrayLike | None, flags: set[
     same_length(len(xs), len(ys))
     order = np.argsort(xs, kind="stable")
     xs, ys = xs[order], ys[order]
-    ln, = ax.plot(xs, ys, **{"marker": "o", "label": label(y, "inertia"), **kw})
+    ln, = ax.plot(xs, ys, **options({"marker": "o", "label": label(y, "inertia"), **kw}))
     ax.set_xlabel(label(x, "k"))
     ax.set_ylabel(label(y, "inertia"), color=ln.get_color())
     lines, top = [ln], ax
@@ -617,7 +620,7 @@ def elbow(ax: Axes, x: ArrayLike, y: ArrayLike, z: ArrayLike | None, flags: set[
         lines.append(ax.lines[-1])
     # one legend for both axes, on the one drawn last
     if len(lines) > 1:
-        top.legend(lines, [h.get_label() for h in lines])
+        top.legend(lines, [str(h.get_label()) for h in lines])
 
 
 # embed: a numeric by= with up to this many values is groups
@@ -658,7 +661,7 @@ def embed(ax: Axes, x: ArrayLike, y: ArrayLike | None, z: ArrayLike | None, flag
         face = plt.rcParams["axes.facecolor"]
         for name, m in zip(*_levels(groups), strict=True):
             m = np.asarray(m)
-            pts = ax.scatter(xs[m], ys[m], **{"s": dot_size(), "label": name, **kw})
+            pts = ax.scatter(xs[m], ys[m], **options({"s": dot_size(), "label": name, **kw}))
             # the name where the group sits, readable over the points
             if "ann" in flags and m.any():
                 ax.text(np.median(xs[m]), np.median(ys[m]), name, ha="center", va="center", fontweight="bold",

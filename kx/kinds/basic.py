@@ -11,6 +11,7 @@ from matplotlib.axes import Axes
 from matplotlib.collections import LineCollection
 from matplotlib.container import BarContainer
 from matplotlib.patheffects import withStroke
+from matplotlib.projections.polar import PolarAxes
 from numpy.typing import ArrayLike
 
 from .._frame import column, wrap
@@ -28,6 +29,7 @@ from .._util import (
     label,
     name_ticks,
     norm,
+    options,
     same_length,
 )
 
@@ -40,7 +42,7 @@ BARS = {"stack": "z on top of y", "sort": "largest first, by y, or by the total 
 COUNT_NORM = "shares instead of counts: within each category with by= and stack, else within each group"
 
 
-def _mk(flags: set[str]) -> dict[str, str]:
+def _mk(flags: set[str]) -> dict[str, Any]:
     """mk: a marker on every data point."""
     return {"marker": "o"} if "mk" in flags else {}
 
@@ -71,7 +73,7 @@ def _mean_ci(x: ArrayLike, v: ArrayLike, n_boot: int, seed: int) -> tuple[Any, n
     # the categories there are, in their order
     if isinstance(s.dtype, nw.Enum) or s.dtype == nw.Categorical:
         seen = set(present.tolist())
-        keys = np.array([c for c in categories(s) if c in seen], dtype=object)
+        keys = np.array([c for c in categories(s) or [] if c in seen], dtype=object)
     elif s.dtype.is_numeric() or s.dtype in (nw.Boolean, nw.Date, nw.Datetime, nw.Duration):
         keys = np.unique(present)
     else:
@@ -97,18 +99,18 @@ def _lines(ax: Axes, x: ArrayLike, y: ArrayLike, z: ArrayLike | None, flags: set
     n_boot, seed = _boot(flags, n_boot, seed)
     draw = ax.step if drawn else ax.plot
     where = {"where": "mid"} if drawn else {}
+    step = "mid" if drawn else None
     for v, name in ((y, "y"), (z, "z")):
         if v is None:
             continue
         if "ci" not in flags:
             _no_text_gaps(x, "x")
             _no_text_gaps(v, name)
-            draw(x, v, **{**where, "label": label(v, name), **_mk(flags), **kw})
+            draw(x, v, **options({**where, "label": label(v, name), **_mk(flags), **kw}))
             continue
         keys, mean, lo, hi = _mean_ci(x, v, n_boot, seed)
-        ln, = draw(keys, mean, **{**where, "label": label(v, name), **_mk(flags), **kw})
-        ax.fill_between(keys, lo, hi, color=ln.get_color(), alpha=0.25, linewidth=0,
-                        **({"step": "mid"} if drawn else {}))
+        ln, = draw(keys, mean, **options({**where, "label": label(v, name), **_mk(flags), **kw}))
+        ax.fill_between(keys, lo, hi, color=ln.get_color(), alpha=0.25, linewidth=0, step=step)
     if "endlab" in flags:
         endlabels(ax)
 
@@ -148,11 +150,11 @@ def area(ax: Axes, x: ArrayLike, y: ArrayLike, z: ArrayLike | None, flags: set[s
         ax.yaxis.set_major_formatter(mpl.ticker.PercentFormatter(100))
         ax.set_ylim(0, 100)
     if "stack" in flags or "norm" in flags:
-        ax.stackplot(x, *(v for v, _ in series), **{"labels": [n for _, n in series], **kw})
+        ax.stackplot(x, *(v for v, _ in series), **options({"labels": [n for _, n in series], **kw}))
     else:
         for v, n in series:
             ln, = ax.plot(x, v, label=n, **_mk(flags))
-            ax.fill_between(x, v, **{"color": ln.get_color(), "alpha": 0.3, "linewidth": 0, **kw})
+            ax.fill_between(x, v, **options({"color": ln.get_color(), "alpha": 0.3, "linewidth": 0, **kw}))
         if "endlab" in flags:
             endlabels(ax)
 
@@ -167,7 +169,7 @@ def band(ax: Axes, x: ArrayLike, y: ArrayLike, z: ArrayLike, flags: set[str], **
     """y line with a y ± z band in the line's colour. kw: the line (ax.plot)."""
     _no_text_gaps(x, "x")
     mid, half = np.asarray(y, dtype=float), np.asarray(z, dtype=float)
-    ln, = ax.plot(x, mid, **{"label": label(y, "y"), **_mk(flags), **kw})
+    ln, = ax.plot(x, mid, **options({"label": label(y, "y"), **_mk(flags), **kw}))
     ax.fill_between(x, mid - half, mid + half, color=ln.get_color(), alpha=0.25,
                     linewidth=0, label=f"± {label(z, 'z')}")
     if "endlab" in flags:
@@ -195,14 +197,14 @@ def _fit(ax: Axes, x: ArrayLike, y: ArrayLike, **kw: Any) -> str | None:
     total = np.sum((ys - ys.mean()) ** 2)
     r2 = 1 - np.sum((ys - (slope * xs + icept)) ** 2) / total if total else 1.0
     ends = np.array([xs.min(), xs.max()])
-    ax.plot(ends, slope * ends + icept, **{"linewidth": 1.5, "marker": "", "zorder": 3, **kw})
+    ax.plot(ends, slope * ends + icept, **options({"linewidth": 1.5, "marker": "", "zorder": 3, **kw}))
     return f"slope {slope:.3g}, R² {r2:.2f}"
 
 
 def _points(ax: Axes, x: ArrayLike, y: ArrayLike, z: ArrayLike | None, what: str, flags: set[str],
             **kw: Any) -> None:
     """Points in one colour, or coloured by a numeric z, with a colorbar called what."""
-    sc = ax.scatter(x, y, **{"c": z, "s": dot_size(), "norm": None if z is None else norm(z, flags), **kw})
+    sc = ax.scatter(x, y, **options({"c": z, "s": dot_size(), "norm": None if z is None else norm(z, flags), **kw}))
     if z is not None:
         colorbar(ax, sc, what, flags)
 
@@ -228,7 +230,7 @@ def scatter(ax: Axes, x: ArrayLike, y: ArrayLike, z: ArrayLike | None, flags: se
         xs, ys, zs = np.asarray(x), np.asarray(y), np.asarray(z, dtype=object)
         for c in cats:
             m = zs == c
-            pts = ax.scatter(xs[m], ys[m], **{"s": dot_size(), "label": str(c), **kw})
+            pts = ax.scatter(xs[m], ys[m], **options({"s": dot_size(), "label": str(c), **kw}))
             if "fit" in flags and (text := _fit(ax, xs[m], ys[m], color=pts.get_facecolor()[0])):
                 # one legend entry per group; under 2 x values, no line
                 pts.set_label(f"{c} ({text})")
@@ -249,7 +251,8 @@ def bar(ax: Axes, x: ArrayLike, y: ArrayLike, z: ArrayLike | None, flags: set[st
         _bars(ax, np.asarray(x, dtype=object), series, flags, _horizontal, **kw)
         return
     cats, masks = _levels(x)
-    series, errs = [], []
+    series: list[tuple[str, np.ndarray]] = []
+    errs: list[np.ndarray] = []
     for n, a in named:
         v = np.asarray(a, dtype=float).ravel()
         with warnings.catch_warnings():
@@ -269,7 +272,7 @@ def _bars(ax: Axes, cats: np.ndarray, series: list[tuple[str, np.ndarray]], flag
     error bar's end with errs). errs: per series, a (2, n) array of the distances below and above each bar's end."""
     w = kw.pop("height" if horizontal else "width", 0.8)
     stack = "stack" in flags and len(series) > 1
-    order = _order(ax, cats, sum(v for _, v in series) if stack else series[0][1], flags, horizontal)
+    order = _order(ax, cats, np.sum([v for _, v in series], axis=0) if stack else series[0][1], flags, horizontal)
     series = [(n, v[order]) for n, v in series]
     errs = None if errs is None else [e[:, order] for e in errs]
     idx = np.arange(len(cats))
@@ -281,11 +284,12 @@ def _bars(ax: Axes, cats: np.ndarray, series: list[tuple[str, np.ndarray]], flag
                   "error_kw": {"ecolor": plt.rcParams["text.color"], "elinewidth": 1}, **kw}
         # each series starts where the last ended: the end is the total
         if stack:
-            draw(idx, v, w, bottom, **{"label": name, **kw})
+            draw(idx, v, w, bottom, **options({"label": name, **kw}))
             bottom = v if bottom is None else bottom + v
         else:
             # side by side, together filling w
-            draw(idx + (i + 0.5 - len(series) / 2) * w / len(series), v, w / len(series), **{"label": name, **kw})
+            draw(idx + (i + 0.5 - len(series) / 2) * w / len(series), v, w / len(series),
+                 **options({"label": name, **kw}))
         if errs is not None:
             kw = {k: a for k, a in kw.items() if k not in ("xerr", "yerr")}
     # stacked segments: value inside; otherwise past the end
@@ -345,7 +349,8 @@ def count(ax: Axes, x: ArrayLike, y: None, z: None, flags: set[str], by: ArrayLi
     # a 100% stack has no free corner: legend outside, as area-norm
     if by is not None:
         full = "norm" in flags and "stack" in flags
-        ax.legend(title=label(by, "by"), **({"loc": "center left", "bbox_to_anchor": (1, 0.5)} if full else {}))
+        beside = {"loc": "center left", "bbox_to_anchor": (1, 0.5)} if full else {}
+        ax.legend(**options({"title": label(by, "by"), **beside}))
 
 
 @kind("barh", flags=BARS, keywords=("n_boot", "seed"), value_axis="x")
@@ -381,8 +386,8 @@ def lollipop(ax: Axes, x: ArrayLike, y: ArrayLike, z: ArrayLike | None, flags: s
     else:
         ax.hlines(idx, ends[0][1], ends[1][1], color=plt.rcParams["text.color"], alpha=0.3, lw=3, zorder=2)
     for i, (name, v) in enumerate(ends):
-        ax.plot(v, idx, **{"ls": "none", "marker": "o", "ms": 8, "color": f"C{i}", "zorder": 3,
-                           **({"label": name} if z is not None else {}), **kw})
+        ax.plot(v, idx, **options({"ls": "none", "marker": "o", "ms": 8, "color": f"C{i}", "zorder": 3,
+                                   **({"label": name} if z is not None else {}), **kw}))
     if "ann" in flags:
         for j, (_, v) in enumerate(ends):
             other = ends[1 - j][1] if z is not None else np.zeros(len(cats))
@@ -444,9 +449,9 @@ def _pie(ax: Axes, x: ArrayLike, y: ArrayLike | None, flags: set[str], hole: flo
     # a legend names the slices, so their labels go
     named = flags & {"leg", "legout"}
     face = plt.rcParams["axes.facecolor"]
-    wedges, *_ = ax.pie(sizes, **{"labels": None if named else cats, "colors": colors, "startangle": 90,
-                                  "counterclock": False,
-                                  "wedgeprops": {"width": 1 - hole, "edgecolor": face, "linewidth": 1}, **kw})
+    wedges, *_ = ax.pie(sizes, **options({"labels": None if named else cats, "colors": colors, "startangle": 90,
+                                          "counterclock": False,
+                                          "wedgeprops": {"width": 1 - hole, "edgecolor": face, "linewidth": 1}, **kw}))
     for w, c in zip(wedges, cats, strict=True):
         w.set_label(c)
     # the share in each slice, black or white for its colour
@@ -565,7 +570,7 @@ def _scaled(values: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
 
 
 @kind("radar", flags=("raw",), table=True, takes_by=True, projection="polar")
-def radar(ax: Axes, x: Any, y: None, z: None, flags: set[str], by: ArrayLike | None = None,
+def radar(ax: PolarAxes, x: Any, y: None, z: None, flags: set[str], by: ArrayLike | None = None,
           **kw: Any) -> None:
     """One polygon per row over the numeric columns, or with by= the mean of each group's rows: kx.plot(df, 'radar',
     by='class'). Each column is scaled to 0..1 over the polygons shown, with its range under its name. kw: the
@@ -585,7 +590,7 @@ def radar(ax: Axes, x: Any, y: None, z: None, flags: set[str], by: ArrayLike | N
     for name, row in zip(rows, values, strict=True):
         # closed: back to the first corner
         v = np.r_[row, row[0]]
-        ln, = ax.plot(np.r_[angles, 0], v, **{"label": str(name), **kw})
+        ln, = ax.plot(np.r_[angles, 0], v, **options({"label": str(name), **kw}))
         ax.fill(np.r_[angles, 0], v, color=ln.get_color(), alpha=0.15)
     # the first column at 12 o'clock, then clockwise
     ax.set_theta_offset(np.pi / 2)
@@ -623,7 +628,7 @@ def parallel(ax: Axes, x: Any, y: None, z: None, flags: set[str], by: ArrayLike 
         color = cycle[i % len(cycle)]
         rows = values[np.asarray(m)]
         lines = LineCollection([np.c_[cols, r] for r in rows],
-                                               **{"color": color, "alpha": alpha, "linewidth": 1, **kw})
+                                               **options({"color": color, "alpha": alpha, "linewidth": 1, **kw}))
         ax.add_collection(lines)
         # a legend handle at full colour, not the faded lines
         if g is not None:
@@ -634,8 +639,8 @@ def parallel(ax: Axes, x: Any, y: None, z: None, flags: set[str], by: ArrayLike 
     edge = plt.rcParams["text.color"]
     ax.vlines(cols, 0, 1, color=edge, linewidth=0.8, zorder=2)
     for c, a, b in zip(cols, lo, hi, strict=True):
-        ax.text(c, 1.02, f"{b:.3g}", ha="center", va="bottom", fontsize="small")
-        ax.text(c, -0.02, f"{a:.3g}", ha="center", va="top", fontsize="small")
+        ax.text(float(c), 1.02, f"{b:.3g}", ha="center", va="bottom", fontsize="small")
+        ax.text(float(c), -0.02, f"{a:.3g}", ha="center", va="top", fontsize="small")
     ax.set_xticks(cols, names)
     ax.set_xlim(-0.2, cols[-1] + 0.2)
     ax.set_ylim(-0.1, 1.1)

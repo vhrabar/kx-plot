@@ -1,4 +1,5 @@
 """Transparency (show, grammar, source), kx.grid, kx.save and kx.overview."""
+import inspect
 import subprocess
 import sys
 import typing
@@ -299,8 +300,24 @@ def test_typing_names_the_input_types() -> None:
     assert hints["by"] == kx.typing.Column | str | None
     assert typing.get_type_hints(kx.cramers)["df"] is kx.typing.DataFrame
     assert typing.get_type_hints(kx.evaluate)["y_true"] == kx.typing.Column
-    for f in (kx.missing, kx.embed, kx.load):
-        typing.get_type_hints(f)                # every public annotation resolves
+    # every public annotation resolves
+    for name in kx.__all__:
+        if inspect.isfunction(f := getattr(kx, name)):
+            typing.get_type_hints(f)
+
+
+def test_the_literal_names_are_the_names_kx_ships() -> None:
+    sys.path.insert(0, str(Path(__file__).parent.parent / "scripts"))
+    import gen_typing
+    assert gen_typing.render() == Path(gen_typing.PATH).read_text(encoding="utf-8"), "run scripts/gen_typing.py"
+    for name, values in gen_typing.names().items():
+        assert list(typing.get_args(getattr(kx.typing, name))) == values
+    assert set(typing.get_args(kx.typing.KindName)) == set(kx._spec.KINDS)
+    assert set(kx.cmaps()) <= set(typing.get_args(kx.typing.CmapName))
+
+
+def test_kx_says_it_is_typed() -> None:
+    assert (Path(kx.__file__).parent / "py.typed").is_file()
 
 
 # ---------- overview ----------

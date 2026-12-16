@@ -1,12 +1,15 @@
 """kx.grid: a figure of panels as one flat array of axes."""
+from __future__ import annotations
+
 import math
 from typing import Any
 
 import matplotlib.pyplot as plt
-import numpy as np
+
+from .typing import AxesArray
 
 
-def grid(n: int, cols: int = 3, **kw: Any) -> np.ndarray:
+def grid(n: int, cols: int = 3, **kw: Any) -> AxesArray:
     """A figure with n panels, `cols` per row, as a flat array of n axes:  for ax in kx.grid(5): ...
 
     Each panel gets the theme's figure.figsize, so panels look like single plots. Cells past n in the

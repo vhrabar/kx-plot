@@ -3,7 +3,7 @@ import difflib
 import inspect
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
-from typing import Any, Literal, NamedTuple
+from typing import Any, Literal, NamedTuple, TypeVar
 
 from . import _theme
 from ._deprecate import warn
@@ -98,7 +98,7 @@ class Keyword(NamedTuple):
 class Kind:
     """A plot kind: draw(ax, x, y, z, flags) plus what kx.plot checks before drawing."""
     name: str
-    draw: Callable[..., None]
+    draw: Callable[..., Any]
     # kind-specific flags, on top of COMMON_FLAGS, each with what it does
     flags: dict[str, str]
     needs_y: bool
@@ -124,6 +124,7 @@ class Kind:
 
 
 KINDS: dict[str, Kind] = {}
+Draw = TypeVar("Draw", bound=Callable[..., Any])
 
 
 Texts = Iterable[str] | Mapping[str, str | None]
@@ -141,12 +142,12 @@ def _texts(names: Texts, general: dict[str, str], what: str) -> dict[str, str]:
 def kind(name: str, flags: Texts = (), needs_y: bool = True,
          check: Callable[[Any, Any, set[str]], None] | None = None, takes_by: bool = False,
          value_axis: str = "y", table: bool = False, panels: bool = False,
-         projection: str | None = None, keywords: Texts = ()) -> Callable:
+         projection: str | None = None, keywords: Texts = ()) -> Callable[[Draw], Draw]:
     """Decorator that registers a draw function as kind `name`. table=True: x is the whole DataFrame.
     panels=True: draw returns the axes it split ax into. projection='polar': draw gets polar axes.
     flags and keywords name what the kind takes; a dict gives its own text for those that differ from FLAGS and
     KEYWORDS, None keeps the general one."""
-    def register(draw: Callable[..., None]) -> Callable[..., None]:
+    def register(draw: Draw) -> Draw:
         if name in KINDS or name in COMMON_FLAGS or "-" in name:
             raise ValueError(f"kind name {name!r} is taken or has a '-'")
         params = inspect.signature(draw).parameters
@@ -198,7 +199,7 @@ class SpecError(ValueError):
         self.spec = spec
         self.problems = problems
 
-    def __reduce__(self) -> tuple:
+    def __reduce__(self) -> tuple[type["SpecError"], tuple[str, list[Problem]]]:
         return type(self), (self.spec, self.problems)
 
 
@@ -214,22 +215,26 @@ def _unknown(bad: list[tuple[str, tuple[str, ...]]]) -> str:
 def problems(spec: str) -> list[Problem]:
     """Everything wrong with a spec, in the order parse checks: unknown tokens, kinds, themes, flags of another
     kind, flags that do not go together. Last come the renamed tokens ('deprecated'), which parse still reads."""
-    toks, at = [], 0
+    toks: list[tuple[str, int, int]] = []
+    at = 0
     for t in spec.split("-"):
         toks.append((t, at, at + len(t)))
         at += len(t) + 1
     themes, flags = set(_theme.themes()), all_flags()
     valid = KINDS.keys() | flags | themes
-    out = []
+    out: list[Problem] = []
     for tok in toks:
         if tok[0] not in valid and tok[0] not in ALIASES:
             close = tuple(difflib.get_close_matches(tok[0], valid, n=2))
             out.append(Problem("unknown" if tok[0] else "empty", *tok, _unknown([(tok[0], close)]), close))
     kinds = [tok for tok in toks if tok[0] in KINDS]
     picked = [tok for tok in toks if tok[0] in themes]
-    for what, found in (("kind", kinds), ("theme", picked)):
-        message = f"spec {spec!r} has more than one {what}: {[t for t, *_ in found]}"
-        out += [Problem(f"two-{what}s", *tok, message) for tok in found[1:]]
+    if len(kinds) > 1:
+        message = f"spec {spec!r} has more than one kind: {[t for t, *_ in kinds]}"
+        out += [Problem("two-kinds", *tok, message) for tok in kinds[1:]]
+    if len(picked) > 1:
+        message = f"spec {spec!r} has more than one theme: {[t for t, *_ in picked]}"
+        out += [Problem("two-themes", *tok, message) for tok in picked[1:]]
     if kinds or not any(p.code == "unknown" for p in out):
         names = [t for t, *_ in kinds] or ["line"]
         wrong = flags - COMMON_FLAGS.union(*(KINDS[n].flags for n in names))

@@ -1,14 +1,18 @@
 """Themes, palettes and colormaps: discovery, kx.use and kx.context."""
+from __future__ import annotations
+
 import contextlib
-from collections.abc import Iterator, Sequence
+from collections.abc import Generator, Sequence
 from typing import Any
 
 import matplotlib as mpl
 import matplotlib.pyplot as plt
 from matplotlib.colors import Colormap, LinearSegmentedColormap, ListedColormap, to_hex
+from matplotlib.typing import ColorType
 
 from . import _files
 from ._deprecate import renamed
+from .typing import CmapName, PaletteName, ThemeName
 
 BUILTIN_CMAPS = ("viridis", "magma", "plasma", "inferno", "cividis", "turbo",
                  "twilight", "coolwarm", "berlin", "managua", "vanimo")
@@ -42,7 +46,7 @@ def palettes() -> list[str]:
     return sorted({*_files.names("styles/palettes", ".txt"), *_RUNTIME_PALETTES})
 
 
-def palette(name: str) -> list[str]:
+def palette(name: PaletteName | str) -> list[str]:
     """Colors of styles/palettes/<name>.txt as '#RRGGBB' strings (one hex per line, '#' lines are comments)."""
     return _read_palette(name)
 
@@ -84,7 +88,7 @@ def cmaps() -> list[str]:
     return sorted({n for n in names if n in mpl.colormaps})
 
 
-def register(name: str, colors: Sequence[Any] | Colormap, cmap: bool = False) -> None:
+def register(name: str, colors: Sequence[ColorType] | Colormap, cmap: bool = False) -> None:
     """Add a palette, or with cmap=True a colormap, for this session:  kx.register('brand', ['#0b3d91', 'tab:red'])
     colors: anything matplotlib reads as a colour ('#hex', names, RGB tuples); a Colormap is registered as a
     colormap. A palette then works as kx.use(palette='brand'), a colormap as kx.use(cmap='brand') and 'brand_r'.
@@ -100,7 +104,7 @@ def register(name: str, colors: Sequence[Any] | Colormap, cmap: bool = False) ->
     _RUNTIME_PALETTES[name] = _hexes(colors, least=1)
 
 
-def _register_cmap(name: str, colors: Sequence[Any] | Colormap) -> None:
+def _register_cmap(name: str, colors: Sequence[ColorType] | Colormap) -> None:
     """kx.register with cmap=True: a copy of a Colormap, or a smooth map through the colours, in mpl.colormaps."""
     if name in mpl.colormaps and name not in _RUNTIME_CMAPS:
         raise ValueError(f"colormap {name!r} exists in matplotlib or kx; pick another name")
@@ -117,7 +121,7 @@ def _register_cmap(name: str, colors: Sequence[Any] | Colormap) -> None:
     _RUNTIME_CMAPS.add(name)
 
 
-def _hexes(colors: Sequence[Any], least: int) -> list[str]:
+def _hexes(colors: Sequence[ColorType], least: int) -> list[str]:
     """colors as '#rrggbb', at least `least` of them; a bad colour raises naming it."""
     if isinstance(colors, str) or len(colors) < least:
         raise ValueError(f"register needs a list of at least {least} colours, got {colors!r}")
@@ -131,15 +135,15 @@ def _hexes(colors: Sequence[Any], least: int) -> list[str]:
 
 
 @renamed(name="theme")
-def show(theme: str) -> None:
+def show(theme: ThemeName | str) -> None:
     """Print the contents of a theme file."""
     with open(style_path(theme)) as f:
         print(f.read())
 
 
 @renamed(name="theme")
-def use(theme: str = "dark", palette: str | list[str] | None = None, cmap: str | None = None,
-        **rc: Any) -> None:
+def use(theme: ThemeName | str = "dark", palette: PaletteName | str | Sequence[ColorType] | None = None,
+        cmap: CmapName | str | None = None, **rc: Any) -> None:
     """Apply a theme, optional palette (name from styles/palettes/ or list of colors),
     colormap (one of kx.cmaps(), '_r' reverses it), and rcParam overrides.
     Use double underscore for dots:  figure__figsize=(8, 4)  ->  figure.figsize
@@ -164,8 +168,8 @@ def use(theme: str = "dark", palette: str | list[str] | None = None, cmap: str |
 
 @renamed(name="theme")
 @contextlib.contextmanager
-def context(theme: str = "dark", palette: str | list[str] | None = None, cmap: str | None = None,
-            **rc: Any) -> Iterator[None]:
+def context(theme: ThemeName | str = "dark", palette: PaletteName | str | Sequence[ColorType] | None = None,
+            cmap: CmapName | str | None = None, **rc: Any) -> Generator[None]:
     """kx.use for one with block:  with kx.context('paper', palette='okabe'): ...
     Same arguments as kx.use; the previous rcParams come back on exit, also after an error."""
     with mpl.rc_context():

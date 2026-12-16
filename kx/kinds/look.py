@@ -13,7 +13,7 @@ from .. import _stats
 from .._frame import column
 from .._metrics import binary
 from .._spec import kind
-from .._util import COLOUR, categories, label, same_length, split, whole
+from .._util import COLOUR, categories, label, options, same_length, split, whole
 from .basic import _check_scatter, _levels, scatter
 from .dist import _finite
 
@@ -109,7 +109,7 @@ def target(ax: Axes, x: ArrayLike, y: ArrayLike, z: None, flags: set[str], bins:
                label="overall")
     # round-off puts a bound a hair past the rate at 0 or 1; errorbar refuses a negative length
     err = np.clip([rate - lo, hi - rate], 0, None)
-    dots = ax.errorbar(pos, rate, yerr=err, **{"fmt": "o", "color": "C0", "capsize": 3, "zorder": 3, **kw})
+    dots = ax.errorbar(pos, rate, yerr=err, **options({"fmt": "o", "color": "C0", "capsize": 3, "zorder": 3, **kw}))
     if numeric and len(pos) > 1:
         joined = names != "NaN"
         ax.plot(pos[joined], rate[joined], color=dots.lines[0].get_color(), zorder=2)
@@ -136,7 +136,7 @@ def target(ax: Axes, x: ArrayLike, y: ArrayLike, z: None, flags: set[str], bins:
 def _margin(ax: Axes, values: np.ndarray, edges: np.ndarray, side: str, **kw: Any) -> None:
     """A histogram along a margin of joint: above the scatter (side 'x') or beside it ('y'), with no axis of its
     own but the one it shares with the scatter."""
-    ax.hist(_finite(values), bins=edges, orientation="vertical" if side == "x" else "horizontal", **kw)
+    ax.hist(_finite(values), bins=edges.tolist(), orientation="vertical" if side == "x" else "horizontal", **kw)
     if side == "x":
         ax.tick_params(labelbottom=False)
         ax.set_yticks([])

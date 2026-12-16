@@ -99,4 +99,8 @@ Types in the signatures
 -----------------------
 
 .. automodule:: kx.typing
-   :members: DataFrame, Series, Column
+   :members: DataFrame, Series, Column, AxesArray
+
+kx ships its types (``py.typed``), so mypy, pyright and Pyrefly check calls to it. ``kx.typing`` also has the names
+kx ships as ``Literal`` types, which is how an editor completes them: ``KindName``, ``ThemeName``,
+``PaletteName``, ``CmapName`` and ``DatasetName``.
