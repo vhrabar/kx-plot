@@ -14,7 +14,7 @@ from numpy.typing import ArrayLike
 from .. import _stats
 from .._frame import column, name, wrap
 from .._spec import kind
-from .._util import COLOUR, endlabels, norm, split
+from .._util import COLOUR, endlabels, norm, own_figure, same_length, split
 from .basic import _mk
 
 MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
@@ -72,8 +72,7 @@ def _dated(x: ArrayLike, y: ArrayLike, kind: str) -> tuple[nw.Series, np.ndarray
     if not s.dtype.is_numeric():
         raise ValueError(f"{kind} needs numbers as y, and y holds {s.dtype}")
     v = s.cast(nw.Float64).to_numpy()
-    if len(t) != len(v):
-        raise ValueError(f"x has {len(t)} dates but y has {len(v)} values")
+    same_length(len(t), len(v), what="dates")
     keep = ~t.is_null().to_numpy() & np.isfinite(v)
     if not keep.any():
         raise ValueError(f"{kind} found no date with a value to draw")
@@ -100,8 +99,7 @@ def _in_time_order(x: ArrayLike, y: ArrayLike | None, kind: str) -> tuple[np.nda
         return _numbers(x, "x", kind), name(x)
     values = _numbers(y, "y", kind)
     t = _times(x, kind)
-    if len(t) != len(values):
-        raise ValueError(f"x has {len(t)} times but y has {len(values)} values")
+    same_length(len(t), len(values), what="times")
     return values[np.argsort(t, kind="stable")], name(y)
 
 
@@ -241,12 +239,8 @@ def calendar(ax: Axes, x: ArrayLike, y: ArrayLike, z: None, flags: set[str], **k
     years = np.unique(days.astype("datetime64[Y]").astype(int) + 1970)
     grids = [_year_grid(int(year)) for year in years]
     weeks = max((n - 1 + start) // 7 + 1 for _, start, n in grids)
-    fig = ax.figure
-    # a figure of its own is sized to the days; a cell of a bigger figure keeps that figure
-    if len(fig.axes) == 1:
-        fig.set_size_inches(weeks * CELL + 2.2, len(years) * (7 * CELL + 0.6) + 0.3)
-        if fig.get_layout_engine() is None:
-            fig.set_layout_engine("constrained")
+    # sized to the days
+    own_figure(ax, weeks * CELL + 2.2, len(years) * (7 * CELL + 0.6) + 0.3)
     axs = split(ax, len(years), 1, hspace=0.15)
     blank = mpl.colors.ListedColormap([mpl.rcParams["grid.color"]])
     for a, year, (first, start, n) in zip(axs, years, grids, strict=True):
@@ -271,5 +265,5 @@ def calendar(ax: Axes, x: ArrayLike, y: ArrayLike, z: None, flags: set[str], **k
         series = name(y)
         what = "total" if "sum" in flags else None
         text = " ".join(str(w) for w in (what, series) if w is not None)
-        fig.colorbar(im, ax=list(axs), label=text, shrink=min(1.0, 0.5 + 0.25 * len(axs)))
+        axs[0].figure.colorbar(im, ax=list(axs), label=text, shrink=min(1.0, 0.5 + 0.25 * len(axs)))
     return axs

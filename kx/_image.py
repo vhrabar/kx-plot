@@ -12,7 +12,7 @@ from matplotlib.axes import Axes
 from matplotlib.image import AxesImage
 
 from ._frame import wrap
-from ._util import split
+from ._util import own_figure, split
 
 CHANNELS = (1, 3, 4)
 
@@ -246,13 +246,7 @@ def bare(ax: Axes) -> None:
 
 def fit_figure(ax: Axes, rows: int, cols: int, side: float = 1.4) -> None:
     """A figure of its own sized to the image grid (`side` inches an image) and laid out constrained."""
-    fig = ax.figure
-    if len(fig.axes) != 1:
-        # a cell of a bigger figure keeps that figure
-        return
-    fig.set_size_inches(max(2.5, cols * side + 0.6), max(2.0, rows * side + 0.4))
-    if fig.get_layout_engine() is None:
-        fig.set_layout_engine("constrained")
+    own_figure(ax, max(2.5, cols * side + 0.6), max(2.0, rows * side + 0.4))
 
 
 def show(ax: Axes, image: np.ndarray, **kw: Any) -> AxesImage:

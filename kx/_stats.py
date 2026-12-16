@@ -3,11 +3,14 @@ Statistics for the interval, significance, association, clustering and time-seri
 needed
 """
 import math
+from collections.abc import Iterable
 from statistics import NormalDist
 
 import numpy as np
 import pandas as pd
 from numpy.typing import ArrayLike
+
+from ._util import same_length
 
 MAX_LEAVES = 1000
 BOOT_CELLS = 10_000_000
@@ -87,6 +90,20 @@ def bootstrap(values: ArrayLike, n_boot: int = 1000, seed: int = 0) -> tuple[flo
     return float(lo), float(hi)
 
 
+def intervals(groups: Iterable[ArrayLike], n_boot: int = 1000, seed: int = 0) -> tuple[np.ndarray, np.ndarray]:
+    """The bootstrap interval of each group's mean: the lower bounds and the upper bounds."""
+    lo, hi = np.array([bootstrap(g, n_boot, seed) for g in groups]).T
+    return lo, hi
+
+
+def boot_args(n_boot: int | None, seed: int | None, unused: str = "") -> tuple[int, int]:
+    """n_boot= and seed= with their defaults, 1000 and 0. unused says why this plot has no bootstrap: giving either
+    is an error then."""
+    if unused and (n_boot is not None or seed is not None):
+        raise ValueError(f"n_boot= and seed= set the bootstrap{unused}")
+    return (1000 if n_boot is None else n_boot), (0 if seed is None else seed)
+
+
 def chi2_sf(x: float, df: int) -> float:
     """P(X > x) for X chi-squared with df degrees of freedom."""
     return _gamma_q(df / 2, x / 2)
@@ -146,8 +163,7 @@ def contingency(x: ArrayLike, y: ArrayLike) -> np.ndarray:
     """How often each pair of values occurs: x's distinct values down the rows, y's along the columns, both
     sorted, as pd.crosstab(x, y). Rows with a missing value in either are left out."""
     xs, ys = np.asarray(x, dtype=object).ravel(), np.asarray(y, dtype=object).ravel()
-    if len(xs) != len(ys):
-        raise ValueError(f"x has {len(xs)} values but y has {len(ys)}")
+    same_length(len(xs), len(ys))
     keep = ~(np.asarray(pd.isna(xs), dtype=bool) | np.asarray(pd.isna(ys), dtype=bool))
     xs, ys = xs[keep].tolist(), ys[keep].tolist()
     rows = {v: i for i, v in enumerate(_sorted(list(set(xs))))}

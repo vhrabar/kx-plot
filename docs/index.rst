@@ -36,6 +36,7 @@ matplotlib, narwhals, numpy and pandas and works offline, so it also runs in Kag
 
    kinds/basic
    kinds/dist
+   kinds/look
    kinds/table
    kinds/time
    kinds/ml

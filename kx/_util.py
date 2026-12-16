@@ -36,6 +36,34 @@ def categories(z: ArrayLike) -> list[Any] | None:
     return sorted(s.drop_nulls().unique().to_list(), key=str)
 
 
+def same_length(n: int, m: int, a: str = "x", b: str = "y", what: str = "values") -> None:
+    """An error when a has n of what and b has m values, and the two belong together row by row."""
+    if n != m:
+        raise ValueError(f"{a} has {n} {what} but {b} has {m}" + ("" if what == "values" else " values"))
+
+
+def one_each(n: int, things: str, m: int, what: str) -> None:
+    """An error when n things (images, points) come with m of what (labels, masks), not one each."""
+    if n != m:
+        raise ValueError(f"there are {n} {things} but {m} {what}")
+
+
+def whole(value: object, name: str, what: str) -> None:
+    """An error when a keyword that counts something is not a whole number from 1."""
+    if isinstance(value, bool) or not isinstance(value, (int, np.integer)) or value < 1:
+        raise ValueError(f"{name}= is {what}, a whole number from 1; got {value!r}")
+
+
+def cycle_colours() -> list[str]:
+    """The colours of the theme's or the palette's cycle."""
+    return mpl.rcParams["axes.prop_cycle"].by_key()["color"]
+
+
+def dot_size(scale: float = 0.5) -> float:
+    """The area ax.scatter takes as s=, from the theme's marker size."""
+    return scale * mpl.rcParams["lines.markersize"] ** 2
+
+
 def ink(rgba: tuple[float, ...]) -> str:
     """Black on a light colour, white on a dark one (relative luminance), for text on a cell or a slice."""
     r, g, b = (c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in mpl.colors.to_rgba(rgba)[:3])
@@ -80,6 +108,18 @@ def name_ticks(axis: Axis, labels: Sequence[Any]) -> None:
     matplotlib minutes, about 50 of them evenly spaced."""
     at = range(0, len(labels), 1 if len(labels) <= MAX_TICKS else -(-len(labels) // 50))
     axis.set_ticks(at, [str(labels[i]) for i in at])
+
+
+def own_figure(ax: Axes, width: float | None = None, height: float | None = None) -> None:
+    """A figure with no axes but ax gets this size in inches, if given, and a constrained layout unless it has one.
+    A cell of a bigger figure leaves that figure as it is."""
+    fig = ax.figure
+    if len(fig.axes) != 1:
+        return
+    if width is not None:
+        fig.set_size_inches(width, height)
+    if fig.get_layout_engine() is None:
+        fig.set_layout_engine("constrained")
 
 
 def split(ax: Axes, rows: int, cols: int, projection: str | None = None, **kw: Any) -> np.ndarray:

@@ -11,7 +11,7 @@ from numpy.typing import ArrayLike
 
 from .. import _stats
 from .._spec import kind
-from .._util import label
+from .._util import dot_size, label, same_length
 from .basic import _levels
 
 
@@ -34,8 +34,7 @@ def _split(x: ArrayLike, y: ArrayLike | None, z: ArrayLike | None,
     if y is not None or z is not None:
         raise ValueError("by= splits x into groups; pass only x, not y or z")
     xs, groups = np.asarray(x, dtype=float).ravel(), np.asarray(by, dtype=object).ravel()
-    if len(xs) != len(groups):
-        raise ValueError(f"by= has {len(groups)} values but x has {len(xs)}")
+    same_length(len(groups), len(xs), "by=", "x")
     names, masks = _levels(by)
     if pd.isna(groups).any():
         names, masks = names[:-1], masks[:-1]
@@ -305,7 +304,7 @@ def strip(ax: Axes, x: ArrayLike, y: ArrayLike | None, z: ArrayLike | None, flag
     _need(series, "strip", 1)
     # the same data always gets the same picture
     rng = np.random.default_rng(0)
-    size = 0.5 * plt.rcParams["lines.markersize"] ** 2
+    size = dot_size()
     for i, (v, n) in enumerate(series):
         ax.scatter(i + 1 + rng.uniform(-jitter, jitter, len(v)), v,
                    **{"s": size, "color": f"C{i}", "alpha": 0.6, "linewidth": 0, "label": n, **kw})
@@ -319,8 +318,7 @@ def errbar(ax: Axes, x: ArrayLike, y: ArrayLike | None, z: ArrayLike | None, fla
            by: ArrayLike | None = None, n_boot: int | None = None, seed: int | None = None, **kw: Any) -> None:
     """The mean of x, y, z (or of each by= group) as a dot, with its bootstrap 95% interval as a line with caps.
     kw: ax.errorbar."""
-    if "std" in flags and (n_boot is not None or seed is not None):
-        raise ValueError("n_boot= and seed= set the bootstrap, which std does not use")
+    n_boot, seed = _stats.boot_args(n_boot, seed, ", which std does not use" if "std" in flags else "")
     series = _split(x, y, z, by)
     _need(series, "errbar", 1)
     means = np.array([v.mean() for v, _ in series])
@@ -329,8 +327,7 @@ def errbar(ax: Axes, x: ArrayLike, y: ArrayLike | None, z: ArrayLike | None, fla
         std = np.array([v.std(ddof=1) if len(v) > 1 else 0.0 for v, _ in series])
         lo, hi = means - std, means + std
     else:
-        lo, hi = np.array([_stats.bootstrap(v, 1000 if n_boot is None else n_boot, seed or 0)
-                           for v, _ in series]).T
+        lo, hi = _stats.intervals([v for v, _ in series], n_boot, seed)
     pos = np.arange(1, len(series) + 1)
     for i, (p, m, (_, n)) in enumerate(zip(pos, means, series, strict=True)):
         ax.errorbar(p, m, yerr=[[m - lo[i]], [hi[i] - m]],
@@ -355,7 +352,7 @@ def qq(ax: Axes, x: ArrayLike, y: ArrayLike | None, z: ArrayLike | None, flags: 
     by= splits x into one series per group. kw: the points (ax.scatter)."""
     series = _split(x, y, z, by)
     _need(series, "qq", 2)
-    size = 0.5 * plt.rcParams["lines.markersize"] ** 2
+    size = dot_size()
     normal = NormalDist()
     z1, z3 = normal.inv_cdf(0.25), normal.inv_cdf(0.75)
     for i, (v, n) in enumerate(series):

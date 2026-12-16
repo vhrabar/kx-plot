@@ -29,6 +29,7 @@ THEME = "light"
 PAGES = {
     "kx.kinds.basic": ("basic", "Basic"),
     "kx.kinds.dist": ("dist", "Distributions"),
+    "kx.kinds.look": ("look", "First look"),
     "kx.kinds.table": ("table", "Tables"),
     "kx.kinds.time": ("time", "Time series"),
     "kx.kinds.ml": ("ml", "Machine learning"),

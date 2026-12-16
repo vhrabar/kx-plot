@@ -15,8 +15,21 @@ from numpy.typing import ArrayLike
 
 from .._frame import column, wrap
 from .._spec import kind
-from .._stats import bootstrap
-from .._util import COLOUR, categories, colorbar, diagonal, endlabels, ink, label, name_ticks, norm
+from .._stats import boot_args, intervals
+from .._util import (
+    COLOUR,
+    categories,
+    colorbar,
+    cycle_colours,
+    diagonal,
+    dot_size,
+    endlabels,
+    ink,
+    label,
+    name_ticks,
+    norm,
+    same_length,
+)
 
 # flags of the kinds that draw lines against x
 LINES = ("date", "mk", "endlab")
@@ -45,9 +58,7 @@ def _no_text_gaps(v: ArrayLike, name: str) -> None:
 
 def _boot(flags: set[str], n_boot: int | None, seed: int | None) -> tuple[int, int]:
     """n_boot= and seed= for the flag ci, which they only go with."""
-    if "ci" not in flags and (n_boot is not None or seed is not None):
-        raise ValueError("n_boot= and seed= set the bootstrap of the flag ci; add it: line-ci")
-    return (1000 if n_boot is None else n_boot), (0 if seed is None else seed)
+    return boot_args(n_boot, seed, "" if "ci" in flags else " of the flag ci; add it: line-ci")
 
 
 def _mean_ci(x: ArrayLike, v: ArrayLike, n_boot: int, seed: int) -> tuple[Any, np.ndarray, np.ndarray, np.ndarray]:
@@ -76,7 +87,7 @@ def _mean_ci(x: ArrayLike, v: ArrayLike, n_boot: int, seed: int) -> tuple[Any, n
     with np.errstate(invalid="ignore"), warnings.catch_warnings():
         warnings.simplefilter("ignore", RuntimeWarning)
         mean = np.array([np.nanmean(g) for g in groups])
-    lo, hi = np.array([bootstrap(g, n_boot, seed) for g in groups]).T
+    lo, hi = intervals(groups, n_boot, seed)
     return keys, mean, lo, hi
 
 
@@ -188,20 +199,25 @@ def _fit(ax: Axes, x: ArrayLike, y: ArrayLike, **kw: Any) -> str | None:
     return f"slope {slope:.3g}, R² {r2:.2f}"
 
 
+def _points(ax: Axes, x: ArrayLike, y: ArrayLike, z: ArrayLike | None, what: str, flags: set[str],
+            **kw: Any) -> None:
+    """Points in one colour, or coloured by a numeric z, with a colorbar called what."""
+    sc = ax.scatter(x, y, **{"c": z, "s": dot_size(), "norm": None if z is None else norm(z, flags), **kw})
+    if z is not None:
+        colorbar(ax, sc, what, flags)
+
+
 @kind("scatter", flags=("date", "diag", "fit", *COLOUR), check=_check_scatter)
 def scatter(ax: Axes, x: ArrayLike, y: ArrayLike, z: ArrayLike | None, flags: set[str], **kw: Any) -> None:
     """y against x; z becomes a colorbar (numbers) or a legend (categories). nocb, sym and logc are for a numeric z.
     kw: ax.scatter."""
     _no_text_gaps(x, "x")
     _no_text_gaps(y, "y")
-    size = 0.5 * plt.rcParams["lines.markersize"] ** 2
     cats = None if z is None else categories(z)
     if cats == []:
         raise ValueError(f"z ({label(z, 'z')}) has only missing values, so no point has a category")
     if cats is None:
-        sc = ax.scatter(x, y, **{"c": z, "s": size, "norm": None if z is None else norm(z, flags), **kw})
-        if z is not None:
-            colorbar(ax, sc, label(z, "z"), flags)
+        _points(ax, x, y, z, label(z, "z"), flags, **kw)
         if "fit" in flags:
             text = _fit(ax, x, y, color=plt.rcParams["text.color"])
             if text is None:
@@ -212,7 +228,7 @@ def scatter(ax: Axes, x: ArrayLike, y: ArrayLike, z: ArrayLike | None, flags: se
         xs, ys, zs = np.asarray(x), np.asarray(y), np.asarray(z, dtype=object)
         for c in cats:
             m = zs == c
-            pts = ax.scatter(xs[m], ys[m], **{"s": size, "label": str(c), **kw})
+            pts = ax.scatter(xs[m], ys[m], **{"s": dot_size(), "label": str(c), **kw})
             if "fit" in flags and (text := _fit(ax, xs[m], ys[m], color=pts.get_facecolor()[0])):
                 # one legend entry per group; under 2 x values, no line
                 pts.set_label(f"{c} ({text})")
@@ -240,7 +256,7 @@ def bar(ax: Axes, x: ArrayLike, y: ArrayLike, z: ArrayLike | None, flags: set[st
             # a category whose values are all NaN: no bar
             warnings.simplefilter("ignore", RuntimeWarning)
             mean = np.array([np.nanmean(v[m]) for m in masks])
-        lo, hi = np.array([bootstrap(v[m], n_boot, seed) for m in masks]).T
+        lo, hi = intervals([v[m] for m in masks], n_boot, seed)
         series.append((n, mean))
         errs.append(np.array([mean - lo, hi - mean]))
     _bars(ax, np.array(cats, dtype=object), series, flags, _horizontal, errs=errs, **kw)
@@ -401,8 +417,7 @@ def _shares(x: ArrayLike, y: ArrayLike | None, flags: set[str], top: int) -> tup
         sizes = np.array([m.sum() for m in masks], dtype=float)
     else:
         xs, ys = np.asarray(x, dtype=object).ravel(), np.asarray(y, dtype=float).ravel()
-        if len(xs) != len(ys):
-            raise ValueError(f"x has {len(xs)} categories but y has {len(ys)} values")
+        same_length(len(xs), len(ys), what="categories")
         sums = pd.Series(ys).groupby(pd.Series(xs).astype(str), sort=False).sum(min_count=1).dropna()
         cats, sizes = list(sums.index), sums.to_numpy()
     if not sizes.sum() > 0:
@@ -603,7 +618,7 @@ def parallel(ax: Axes, x: Any, y: None, z: None, flags: set[str], by: ArrayLike 
     cols = np.arange(len(names))
     groups, masks = _levels(by) if by is not None else ([None], [np.ones(len(frame), dtype=bool)])
     alpha = float(np.clip(40 / max(len(frame), 1), 0.05, 0.8))
-    cycle = plt.rcParams["axes.prop_cycle"].by_key()["color"]
+    cycle = cycle_colours()
     for i, (g, m) in enumerate(zip(groups, masks, strict=True)):
         color = cycle[i % len(cycle)]
         rows = values[np.asarray(m)]

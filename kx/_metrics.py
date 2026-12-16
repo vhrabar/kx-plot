@@ -7,6 +7,8 @@ import numpy as np
 import pandas as pd
 from numpy.typing import ArrayLike
 
+from ._util import same_length, whole
+
 
 def binary(y: ArrayLike, pos: Any = None) -> np.ndarray:
     """y as a 0/1 int array: pos is positive, the rest negative. Without pos, 1/True is positive, else the later of
@@ -39,8 +41,7 @@ def _pair(y: ArrayLike, s: ArrayLike) -> tuple[np.ndarray, np.ndarray]:
         raise ValueError(f"score has {sc.shape[1]} columns; a binary metric takes one score per row")
     sc = sc.ravel()
     t = binary(y)
-    if len(t) != len(sc):
-        raise ValueError(f"y_true has {len(t)} values but the score has {len(sc)}")
+    same_length(len(t), len(sc), "y_true", "the score")
     if not np.isfinite(sc).all():
         raise ValueError("score has NaN or inf values; drop those rows first")
     return t, sc
@@ -103,8 +104,7 @@ def confusion(y: ArrayLike, p: ArrayLike, labels: list[Any] | None = None) -> np
     """Counts with the true class down the rows and the predicted class along the columns.
     labels default to the union of both arrays in sorted order, so a class never predicted still gets a column."""
     t, q = np.asarray(y, dtype=object).ravel(), np.asarray(p, dtype=object).ravel()
-    if len(t) != len(q):
-        raise ValueError(f"y_true has {len(t)} values but y_pred has {len(q)}")
+    same_length(len(t), len(q), "y_true", "y_pred")
     if labels is None:
         labels = classes(t, q)
     index = {c: i for i, c in enumerate(labels)}
@@ -118,8 +118,7 @@ def confusion(y: ArrayLike, p: ArrayLike, labels: list[Any] | None = None) -> np
 def fit_errors(actual: ArrayLike, predicted: ArrayLike) -> tuple[float, float, float]:
     """R², RMSE and MAE of a regression's predictions. R² is 1 - SSres / SStot, so below 0 is worse than the mean."""
     a, p = np.asarray(actual, dtype=float).ravel(), np.asarray(predicted, dtype=float).ravel()
-    if len(a) != len(p):
-        raise ValueError(f"actual has {len(a)} values but predicted has {len(p)}")
+    same_length(len(a), len(p), "actual", "predicted")
     if not (np.isfinite(a).all() and np.isfinite(p).all()):
         raise ValueError("actual or predicted has NaN or inf values; drop those rows first")
     err = a - p
@@ -137,8 +136,7 @@ def brier(y: ArrayLike, s: ArrayLike) -> float:
 def calibration(y: ArrayLike, s: ArrayLike, bins: int = 10) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Mean score, observed positive rate and row count in each of bins equal-width bins over 0..1.
     Empty bins are left out."""
-    if isinstance(bins, bool) or not isinstance(bins, (int, np.integer)) or bins < 1:
-        raise ValueError(f"bins= is the number of equal-width bins over 0..1, a whole number from 1; got {bins!r}")
+    whole(bins, "bins", "the number of equal-width bins over 0..1")
     t, sc = _pair(y, s)
     if sc.min() < 0 or sc.max() > 1:
         raise ValueError("calibration needs scores between 0 and 1, such as predicted probabilities")

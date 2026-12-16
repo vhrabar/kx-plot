@@ -29,8 +29,8 @@ from .._metrics import (
 )
 from .._metrics import gain as gains
 from .._spec import kind
-from .._util import COLOUR, categories, colorbar, label, norm
-from .basic import _bars, _check_scatter, _legend_right, _levels, band, scatter
+from .._util import COLOUR, categories, colorbar, dot_size, label, one_each, same_length, whole
+from .basic import _bars, _check_scatter, _legend_right, _levels, _points, band, scatter
 from .dist import _hist
 from .table import _matrix, hexbin
 
@@ -191,6 +191,7 @@ def proba(ax: Axes, x: ArrayLike, y: ArrayLike, z: None, flags: set[str], bins: 
     """Score distribution per true class: kx.plot(y_true, score, 'proba'), one histogram per class on the same bins.
     Where they overlap, the model confuses the classes.
     A 2-D score (one column per class) shows each row's score for its own true class. kw: ax.hist."""
+    whole(bins, "bins", "the number of equal-width bins over 0..1")
     if np.ndim(y) == 2 and np.shape(y)[1] > 1:
         series = [(s[t == 1], name) for t, s, name in _scored(x, y, None, pos)]
         xlabel = "score of the true class"
@@ -198,8 +199,7 @@ def proba(ax: Axes, x: ArrayLike, y: ArrayLike, z: None, flags: set[str], bins: 
         s, t = np.asarray(y, dtype=float).ravel(), np.asarray(x, dtype=object).ravel()
         # two classes, or a hint for multiclass
         positive = binary(t, pos).astype(bool)
-        if len(s) != len(t):
-            raise ValueError(f"y_true has {len(t)} values but the score has {len(s)}")
+        same_length(len(t), len(s), "y_true", "the score")
         series = [(s[t == c], str(c)) for c in classes(t[~positive])]
         if positive.any():
             series.append((s[positive], str(t[positive][0])))
@@ -344,9 +344,9 @@ def resid(ax: Axes, x: ArrayLike, y: ArrayLike, z: ArrayLike | None, flags: set[
     ax.set_ylabel("residual (actual - predicted)")
 
 
-def _check_top(top: object) -> None:
-    if isinstance(top, bool) or not isinstance(top, (int, np.integer)) or top < 1:
-        raise ValueError(f"top= is how many features to keep, a whole number from 1; got {top!r}")
+def _feature_label(what: str, top: int, total: int) -> str:
+    """The label of an axis of features, saying how many top= left out."""
+    return what + (f", top {top} ({total - top} left out)" if total > top else "")
 
 
 @kind("imp", keywords={"top": TOP_FEATURES}, value_axis="x")
@@ -354,7 +354,7 @@ def imp(ax: Axes, x: ArrayLike, y: ArrayLike, z: ArrayLike | None, flags: set[st
         **kw: Any) -> None:
     """Feature importance: kx.plot(df, 'feature', 'importance', 'std', 'imp'), bars lying down with the largest on top
     and z as error bars. kw: ax.barh."""
-    _check_top(top)
+    whole(top, "top", "how many features to keep")
     names = np.asarray(x, dtype=object).ravel()
     values = np.asarray(y, dtype=float).ravel()
     spread = None if z is None else np.asarray(z, dtype=float).ravel()
@@ -367,8 +367,7 @@ def imp(ax: Axes, x: ArrayLike, y: ArrayLike, z: ArrayLike | None, flags: set[st
     _bars(ax, names[order], [(label(y, "importance"), values[order])], set(), True, **{**err, **kw})
     # largest on top
     ax.invert_yaxis()
-    left = len(names) - len(order)
-    ax.set_ylabel(label(x, "feature") + (f", top {top} ({left} left out)" if left else ""))
+    ax.set_ylabel(_feature_label(label(x, "feature"), top, len(names)))
     ax.set_xlabel(label(y, "importance") + (f" ± {label(z, 'z')}" if z is not None else ""))
 
 
@@ -505,7 +504,7 @@ def shap(ax: Axes, x: Any, y: Any, z: None, flags: set[str], top: int = 20, **kw
     feature value, from its 5th to its 95th percentile on the theme's colormap (text columns grey); without data the
     points are one colour. Names come from data's columns, .feature_names, or f0, f1, ...
     kw: ax.scatter."""
-    _check_top(top)
+    whole(top, "top", "how many features to keep")
     values, data, names = _explained(x, y)
     if values.ndim == 3:
         raise ValueError(f"the SHAP values are 3-D {values.shape}, one slice per class; pick one class: "
@@ -536,8 +535,7 @@ def shap(ax: Axes, x: Any, y: Any, z: None, flags: set[str], top: int = 20, **kw
     ax.axvline(0, color=plt.rcParams["text.color"], linewidth=1, alpha=0.6, zorder=0)
     ax.set_yticks(range(len(order)), [names[j] for j in order])
     ax.set_ylim(len(order) - 0.5, -0.5)
-    left = values.shape[1] - len(order)
-    ax.set_ylabel("feature" + (f", top {top} ({left} left out)" if left else ""))
+    ax.set_ylabel(_feature_label("feature", top, values.shape[1]))
     ax.set_xlabel("SHAP value")
     if matrix is not None:
         bar = colorbar(ax, mpl.cm.ScalarMappable(mpl.colors.Normalize(0, 1), cmap), "feature value", flags)
@@ -600,8 +598,7 @@ def elbow(ax: Axes, x: ArrayLike, y: ArrayLike, z: ArrayLike | None, flags: set[
     """Choosing k: kx.plot(ks, inertia, 'elbow'), with z (such as the silhouette score) on a second y axis on the right.
     kw: the inertia line (ax.plot)."""
     xs, ys = np.asarray(x, dtype=float).ravel(), np.asarray(y, dtype=float).ravel()
-    if len(xs) != len(ys):
-        raise ValueError(f"x has {len(xs)} values but y has {len(ys)}")
+    same_length(len(xs), len(ys))
     order = np.argsort(xs, kind="stable")
     xs, ys = xs[order], ys[order]
     ln, = ax.plot(xs, ys, **{"marker": "o", "label": label(y, "inertia"), **kw})
@@ -610,8 +607,7 @@ def elbow(ax: Axes, x: ArrayLike, y: ArrayLike, z: ArrayLike | None, flags: set[
     lines, top = [ln], ax
     if z is not None:
         zs = np.asarray(z, dtype=float).ravel()
-        if len(zs) != len(xs):
-            raise ValueError(f"x has {len(xs)} values but z has {len(zs)}")
+        same_length(len(xs), len(zs), b="z")
         top = ax.twinx()
         lines += top.plot(xs, zs[order], color="C1", marker="s", linestyle="--", label=label(z, "silhouette"))
         top.set_ylabel(label(z, "silhouette"), color="C1")
@@ -651,21 +647,18 @@ def embed(ax: Axes, x: ArrayLike, y: ArrayLike | None, z: ArrayLike | None, flag
         xs, ys = np.asarray(x, dtype=float).ravel(), np.asarray(y, dtype=float).ravel()
         names = [label(x, "dim 1"), label(y, "dim 2")]
         groups = by if by is not None else z
-    if groups is not None and np.size(groups) != len(xs):
-        raise ValueError(f"there are {len(xs)} points but {np.size(groups)} labels")
-    size = 0.5 * plt.rcParams["lines.markersize"] ** 2
+    if groups is not None:
+        one_each(len(xs), "points", np.size(groups), "labels")
     numeric = groups is not None and categories(groups) is None and len(pd.unique(np.asarray(groups))) > GROUPS
     if groups is None:
-        ax.scatter(xs, ys, **{"s": size, **kw})
+        _points(ax, xs, ys, None, "", flags, **kw)
     elif numeric:
-        sc = ax.scatter(xs, ys, **{"c": np.asarray(groups, dtype=float), "s": size,
-                                   "norm": norm(np.asarray(groups, dtype=float), flags), **kw})
-        colorbar(ax, sc, label(groups, "label"), flags)
+        _points(ax, xs, ys, np.asarray(groups, dtype=float), label(groups, "label"), flags, **kw)
     else:
         face = plt.rcParams["axes.facecolor"]
         for name, m in zip(*_levels(groups), strict=True):
             m = np.asarray(m)
-            pts = ax.scatter(xs[m], ys[m], **{"s": size, "label": name, **kw})
+            pts = ax.scatter(xs[m], ys[m], **{"s": dot_size(), "label": name, **kw})
             # the name where the group sits, readable over the points
             if "ann" in flags and m.any():
                 ax.text(np.median(xs[m]), np.median(ys[m]), name, ha="center", va="center", fontweight="bold",
