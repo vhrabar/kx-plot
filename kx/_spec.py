@@ -267,8 +267,12 @@ def _renew(tokens: Iterable[str]) -> set[str]:
 
 
 def parse(spec: str | Spec) -> Spec:
-    """Split 'kind-theme-flag-...' into Spec(kind, theme, flags). Strict: no guessing, but hints. A spec it cannot
-    read raises kx.SpecError, a ValueError that says which tokens are wrong."""
+    """Split 'kind-theme-flag-...' into Spec(kind, theme, flags). Strict: no guessing, but hints.
+
+    :param spec: the spec string; a Spec comes back as it is
+    :returns: the parsed spec; str() of it is the canonical string
+    :raises kx.SpecError: if it cannot be read; its problems say which tokens are wrong
+    """
     if isinstance(spec, Spec):
         return spec._replace(flags=frozenset(_renew(spec.flags))) if ALIASES.keys() & spec.flags else spec
     if found := [p for p in problems(spec) if p.code != "deprecated"]:

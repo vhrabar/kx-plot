@@ -30,7 +30,10 @@ _RUNTIME_CMAPS: set[str] = set()
 
 
 def themes() -> list[str]:
-    """List available theme names."""
+    """List available theme names.
+
+    :returns: the names, sorted
+    """
     return _files.names("styles", ".mplstyle")
 
 
@@ -42,12 +45,20 @@ def style_path(name: str) -> str:
 
 
 def palettes() -> list[str]:
-    """List available palette names: the files in styles/palettes/ and those added with kx.register."""
+    """List available palette names: the files in styles/palettes/ and those added with kx.register.
+
+    :returns: the names, sorted
+    """
     return sorted({*_files.names("styles/palettes", ".txt"), *_RUNTIME_PALETTES})
 
 
 def palette(name: PaletteName | str) -> list[str]:
-    """Colors of styles/palettes/<name>.txt as '#RRGGBB' strings (one hex per line, '#' lines are comments)."""
+    """The colours of a palette: kx.palette('okabe').
+
+    :param name: one of kx.palettes()
+    :returns: the colours as '#RRGGBB' strings
+    :raises ValueError: if there is no such palette
+    """
     return _read_palette(name)
 
 
@@ -83,17 +94,26 @@ _register_cmaps()
 
 def cmaps() -> list[str]:
     """List supported colormap names that this matplotlib version has, plus the vendored ones and those added
-    with kx.register."""
+    with kx.register.
+
+    :returns: the names, sorted
+    """
     names = (*BUILTIN_CMAPS, *BREWER_CMAPS, *VENDORED_CMAPS, *_RUNTIME_CMAPS)
     return sorted({n for n in names if n in mpl.colormaps})
 
 
 def register(name: str, colors: Sequence[ColorType] | Colormap, cmap: bool = False) -> None:
     """Add a palette, or with cmap=True a colormap, for this session:  kx.register('brand', ['#0b3d91', 'tab:red'])
-    colors: anything matplotlib reads as a colour ('#hex', names, RGB tuples); a Colormap is registered as a
-    colormap. A palette then works as kx.use(palette='brand'), a colormap as kx.use(cmap='brand') and 'brand_r'.
-    A name a shipped palette or a matplotlib colormap already has raises; registering the same name again
-    replaces it, so a notebook cell can run twice. To keep one, add a file to styles/palettes/ or styles/cmaps/."""
+    A palette then works as kx.use(palette='brand'), a colormap as kx.use(cmap='brand') and 'brand_r'.
+    Registering the same name again replaces it, so a notebook cell can run twice. To keep one, add a file to
+    styles/palettes/ or styles/cmaps/.
+
+    :param name: its name, not one that a shipped palette or a matplotlib colormap has, and not ending in '_r'
+    :param colors: anything matplotlib reads as colours ('#hex', names, RGB tuples), at least 2 for a colormap. A
+        Colormap is registered as a colormap
+    :param cmap: True makes a smooth colormap through the colours
+    :raises ValueError: if the name is taken or ends in '_r', or a colour cannot be read or there are too few
+    """
     if not isinstance(name, str) or not name.strip() or name.endswith("_r"):
         raise ValueError(f"register needs a name that does not end in '_r' (kept for reversed maps), got {name!r}")
     if isinstance(colors, Colormap) or cmap:
@@ -136,7 +156,11 @@ def _hexes(colors: Sequence[ColorType], least: int) -> list[str]:
 
 @renamed(name="theme")
 def show(theme: ThemeName | str) -> None:
-    """Print the contents of a theme file."""
+    """Print the contents of a theme file.
+
+    :param theme: one of kx.themes()
+    :raises ValueError: if there is no such theme
+    """
     with open(style_path(theme)) as f:
         print(f.read())
 
@@ -144,9 +168,14 @@ def show(theme: ThemeName | str) -> None:
 @renamed(name="theme")
 def use(theme: ThemeName | str = "dark", palette: PaletteName | str | Sequence[ColorType] | None = None,
         cmap: CmapName | str | None = None, **rc: Any) -> None:
-    """Apply a theme, optional palette (name from styles/palettes/ or list of colors),
-    colormap (one of kx.cmaps(), '_r' reverses it), and rcParam overrides.
-    Use double underscore for dots:  figure__figsize=(8, 4)  ->  figure.figsize
+    """Set the theme of every plot from here on:  kx.use('light', palette='okabe', cmap='cividis')
+    It starts from matplotlib's defaults, so themes never mix.
+
+    :param theme: one of kx.themes()
+    :param palette: one of kx.palettes(), or a list of colours
+    :param cmap: one of kx.cmaps(); '_r' at the end reverses it
+    :param rc: rcParams, with a double underscore for the dot:  figure__figsize=(8, 4)  ->  figure.figsize
+    :raises ValueError: if there is no such theme, palette or colormap
     """
     if cmap is not None and cmap.removesuffix("_r") not in cmaps():
         raise ValueError(f"unknown cmap {cmap!r}. Available: {cmaps()} (add '_r' to reverse)")
@@ -171,7 +200,15 @@ def use(theme: ThemeName | str = "dark", palette: PaletteName | str | Sequence[C
 def context(theme: ThemeName | str = "dark", palette: PaletteName | str | Sequence[ColorType] | None = None,
             cmap: CmapName | str | None = None, **rc: Any) -> Generator[None]:
     """kx.use for one with block:  with kx.context('paper', palette='okabe'): ...
-    Same arguments as kx.use; the previous rcParams come back on exit, also after an error."""
+    The previous rcParams come back on exit, also after an error.
+
+    :param theme: one of kx.themes()
+    :param palette: one of kx.palettes(), or a list of colours
+    :param cmap: one of kx.cmaps(); '_r' at the end reverses it
+    :param rc: rcParams, with a double underscore for the dot, as in kx.use
+    :returns: a context manager
+    :raises ValueError: if there is no such theme, palette or colormap
+    """
     with mpl.rc_context():
         use(theme, palette, cmap, **rc)
         yield

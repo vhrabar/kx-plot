@@ -31,9 +31,19 @@ def evaluate(y_true: Column, *scores: Column | DataFrame, spec: str = "", pos: o
     - 2-D score (multiclass): roc per class, cm of the most likely class, proba of the true class
     - numeric y_true, many values: pva, resid, and a hist of the residuals
 
-    spec= adds a theme and flags to every panel: kx.evaluate(y_true, score, spec='dark-grid').
-    pos= names the positive label of a binary task: kx.evaluate(survived, score, pos='died').
-    Other keywords go to kx.grid (figsize=...). Returns the flat array of axes; the figure is axs[0].figure."""
+    :param y_true: the true labels, or the true values of a regression
+    :param scores: the model's score per row, or a column per class, or its predictions for a regression. A binary
+        task takes a second model's too
+    :param spec: a theme and flags for every panel: spec='dark-grid'
+    :param pos: the positive label of a binary task: kx.evaluate(survived, score, pos='died'). Without it 1/True,
+        else the later of the two labels in sorted order
+    :param kw: go to kx.grid (figsize=...)
+    :returns: the flat array of axes; the figure is axs[0].figure
+    :raises kx.SpecError: if the spec has a token that is wrong
+    :raises ValueError: if there are more models than the task compares, pos= is given for another task than binary,
+        or the labels and scores do not fit together
+    :raises TypeError: if no score is given, or a lazy frame is
+    """
     if not scores:
         raise TypeError("kx.evaluate needs y_true and at least one score: kx.evaluate(y_true, score)")
     y, scores = wrap(y_true), tuple(wrap(s) for s in scores)

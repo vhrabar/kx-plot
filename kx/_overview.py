@@ -26,12 +26,20 @@ def overview(df: DataFrame, target: str | None = None, spec: str = "", top: int 
     - one per column, in the table's order: count for text, categories, booleans and whole numbers with at most
       20 values (text sorted, most common first), hist for other numbers
 
-    With target= (a column name), the target's own panel comes before the columns, each column is drawn with
-    the kind target against it instead, and the target is the last column of heat-corr.
     Skipped, and named under the title: constant columns, text with more than 20 values (ids, tickets, free text),
-    dates, and the columns past top= (12).
-    spec= adds a theme and flags to every panel; other keywords go to kx.grid (figsize=...). Returns the flat
-    array of axes; the figure is axs[0].figure."""
+    dates, and the columns past top=.
+
+    :param df: the table
+    :param target: a column name. Its own panel then comes before the columns, each column is drawn with the kind
+        target against it instead, and it is the last column of heat-corr
+    :param spec: a theme and flags for every panel
+    :param top: how many columns to draw at most
+    :param kw: go to kx.grid (figsize=...)
+    :returns: the flat array of axes; the figure is axs[0].figure
+    :raises kx.SpecError: if the spec has a token that is wrong
+    :raises ValueError: if target is not a column or cannot be drawn, or every column was skipped
+    :raises TypeError: if df is not a dataframe, or is a lazy one
+    """
     table = wrap(df)
     if not isinstance(table, nw.DataFrame):
         raise TypeError(f"kx.overview takes a dataframe (pandas, polars, ...), not {type(table).__name__}")

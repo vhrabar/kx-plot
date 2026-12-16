@@ -134,7 +134,11 @@ def _kind(name: str) -> Kind:
 
 
 def grammar(kind: KindName | None = None) -> None:
-    """Print the valid tokens for kx.plot specs, or what one kind draws and the flags and keywords it takes."""
+    """Print the valid tokens for kx.plot specs, or what one kind draws and the flags and keywords it takes.
+
+    :param kind: the kind to explain; every token if not given
+    :raises ValueError: if there is no such kind
+    """
     if kind:
         k = _kind(kind)
         print(f"{k.name}: {k.doc}")
@@ -165,7 +169,11 @@ def _table(title: str, texts: dict[str, str]) -> None:
 
 
 def source(kind: KindName | None = None) -> None:
-    """Print the code that draws one kind, or every file in this package."""
+    """Print the code that draws one kind, or every file in this package.
+
+    :param kind: the kind; every file if not given
+    :raises ValueError: if there is no such kind
+    """
     if kind:
         print(inspect.getsource(_kind(kind).draw))
         return
@@ -177,5 +185,14 @@ def source(kind: KindName | None = None) -> None:
 
 def missing(df: DataFrame, spec: str = "", **kw: Any) -> Axes | AxesArray:
     """The share of missing values in each column, labelled: kx.plot(df, 'missing-ann-' + spec).
-    kx.missing(df, 'dark-wrap') adds a theme and flags; other keywords (title=, ax=, ...) go to kx.plot."""
+    kx.missing(df, 'dark-wrap') adds a theme and flags.
+
+    :param df: the table
+    :param spec: a theme and flags
+    :param kw: go to kx.plot (title=, ax=, ...)
+    :returns: the axes; with the flag facet, a flat array of them
+    :raises kx.SpecError: if the spec has a token that is wrong
+    :raises ValueError: if the table has no rows
+    :raises TypeError: if df is a lazy frame
+    """
     return plot(df, "-".join(["missing", "ann", *([spec] if spec else [])]), **kw)

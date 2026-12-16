@@ -81,15 +81,30 @@ def pr_curve(y: ArrayLike, s: ArrayLike) -> tuple[np.ndarray, np.ndarray, np.nda
 
 
 def roc_auc(y_true: ArrayLike, score: ArrayLike, pos: object = None) -> float:
-    """Area under the ROC curve, by trapezoids: 1 is a perfect ranking, 0.5 a random one. pos= names the positive
-    label; without it 1/True is positive, else the later of two labels in sorted order."""
+    """Area under the ROC curve, by trapezoids: 1 is a perfect ranking, 0.5 a random one.
+
+    :param y_true: the true labels, two classes
+    :param score: a score per row, higher for the positive class
+    :param pos: the positive label; without it 1/True is positive, else the later of two labels in sorted order
+    :returns: the area, 0 to 1
+    :raises ValueError: if y_true does not have two classes or has missing values, pos is not one of its labels, or
+        the score has another length, several columns, or NaN or inf values
+    """
     fpr, tpr, _ = roc_curve(binary(y_true, pos), score)
     return float(np.sum(np.diff(fpr) * (tpr[1:] + tpr[:-1]) / 2))
 
 
 def pr_ap(y_true: ArrayLike, score: ArrayLike, pos: object = None) -> float:
     """Average precision: the step sum Σ (Rₙ - Rₙ₋₁) Pₙ over thresholds, as scikit-learn computes it.
-    Trapezoids would overstate it. pos= names the positive label, as in roc_auc."""
+    Trapezoids would overstate it.
+
+    :param y_true: the true labels, two classes
+    :param score: a score per row, higher for the positive class
+    :param pos: the positive label, as in roc_auc
+    :returns: the average precision, 0 to 1
+    :raises ValueError: if y_true has no positives, is not binary or has missing values, pos is not one of its
+        labels, or the score has another length, several columns, or NaN or inf values
+    """
     precision, recall, _ = pr_curve(binary(y_true, pos), score)
     return float(np.sum(np.diff(recall) * precision[1:]))
 

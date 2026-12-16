@@ -31,10 +31,20 @@ def cramers(df: DataFrame, columns: list[str] | None = None, spec: str = "", clu
 def cramers(df: DataFrame, columns: list[str] | None = None, spec: str = "", cluster: bool = False,
             plot: bool = True, **kw: Any) -> Axes | pd.DataFrame:
     """Cramér's V (bias-corrected, 0 = independent, 1 = one fixes the other) for every pair of categorical
-    columns, drawn with heat-ann on 0..1: kx.cramers(df). columns= picks them, else every column that is not
-    a float with at most 20 values (text, bool, small integers such as a class). cluster=True puts the columns
-    that go together side by side; the names are turned (rot, tight). plot=False returns the matrix. spec= adds
-    a theme and flags; other keywords go to kx.plot (title=, ax=)."""
+    columns, drawn with heat-ann on 0..1, the names turned (rot, tight): kx.cramers(df).
+
+    :param df: the table
+    :param columns: the columns to compare, else every one that is not a float and has at most 20 values (text,
+        bool, small integers such as a class)
+    :param spec: a theme and flags
+    :param cluster: True puts the columns that go together side by side
+    :param plot: False returns the matrix instead of drawing it
+    :param kw: go to kx.plot (title=, ax=)
+    :returns: the axes, or with plot=False the matrix as a pandas DataFrame
+    :raises kx.SpecError: if the spec has a token that is wrong
+    :raises ValueError: if columns names one the table does not have, or there are fewer than two to compare
+    :raises TypeError: if df is a lazy frame
+    """
     table = wrap(df)
     if columns is None:
         columns = [c for c in table.columns if not table.get_column(c).dtype.is_float()

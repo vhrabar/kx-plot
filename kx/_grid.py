@@ -13,8 +13,13 @@ def grid(n: int, cols: int = 3, **kw: Any) -> AxesArray:
     """A figure with n panels, `cols` per row, as a flat array of n axes:  for ax in kx.grid(5): ...
 
     Each panel gets the theme's figure.figsize, so panels look like single plots. Cells past n in the
-    last row are removed. Other keywords go to plt.subplots (sharex=True, figsize=..., layout=...).
-    The figure is axs[0].figure.
+    last row are removed.
+
+    :param n: how many panels
+    :param cols: panels per row
+    :param kw: go to plt.subplots (sharex=True, figsize=..., layout=...)
+    :returns: the flat array of axes; the figure is axs[0].figure
+    :raises ValueError: if n or cols is under 1
     """
     if n < 1 or cols < 1:
         raise ValueError(f"kx.grid needs n >= 1 and cols >= 1, got n={n}, cols={cols}")

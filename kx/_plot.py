@@ -39,18 +39,26 @@ def plot(*data: DataFrame | Column | str | Spec, spec: str | Spec | None = None,
     """kx.plot(x, y, z, 'scatter-dark-grid-leg')   or   kx.plot(x, y, 'bar-light')
     kx.plot(df, 'month', 'y2025', 'y2026', 'bar')   names columns of a dataframe (pandas, polars, ...).
     kx.plot(df, 'heat')   a table kind takes the whole dataframe (or a 2-D array) instead.
-
-    Up to three arrays x, y, z, then the spec (or spec=). by= gives a group label per x value,
-    one curve, box or violin per group: kx.plot(df, 'value', spec='kde', by='group').
-    Other keywords go to the kind's matplotlib call and win over kx's defaults:
-    kx.plot(x, y, 'line', linewidth=3), kx.plot(x, spec='hist', bins=50). kx.grammar(kind) says which call.
-
-    The facet flag draws the plot once per value of facet= (a column or one label per row), side by side with
-    shared axes and one colour scale: kx.plot(df, 'pclass', 'port', 'crosstab-facet', facet='sex').
+    kx.plot(df, 'value', spec='kde', by='group')   draws one curve per group.
+    kx.plot(df, 'pclass', 'port', 'crosstab-facet', facet='sex')   draws one panel per value of sex.
 
     A theme in the spec applies to this plot only; kx.use() sets the notebook default.
-    Returns the axes; a kind with several panels (or facet) returns them as a flat array, in ax's place when ax=
-    is given.
+
+    :param data: up to three arrays x, y, z, or a dataframe and the names of its columns, then the spec. A table
+        kind takes the dataframe alone
+    :param spec: the spec, 'kind-theme-flag-...', when it is not the last of data; 'line' if there is none
+    :param title: the title; over all the panels of a kind that draws several
+    :param ax: the axes to draw on, else a new figure. A kind with several panels puts them in its place
+    :param by: a group label per x value, or the name of a column: one curve, box or violin per group
+    :param facet: with the flag facet, a label per row or the name of a column: one panel per value, side by side
+        with shared axes and one colour scale
+    :param kwargs: go to the kind, and those it does not know to its matplotlib call, where they win over kx's
+        defaults: linewidth=3, bins=50. kx.grammar(kind) lists the first and names the call
+    :returns: the axes; for a kind with several panels, or facet, a flat array of them
+    :raises kx.SpecError: if the spec has a token that is wrong
+    :raises ValueError: if the data does not fit the kind or its flags, has no rows, or lacks a column named
+    :raises TypeError: if the arguments do not fit together: a table kind with columns, a column name without a
+        dataframe, two specs, more than three arrays, or a lazy frame
     """
     x, y, z, spec, by, facet = _arrays(data, spec, by, facet)
     name, theme, found = parse(spec or "line")
