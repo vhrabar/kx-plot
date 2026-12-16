@@ -13,7 +13,8 @@ from numpy.typing import ArrayLike
 
 from ._frame import column, name
 
-COLOUR = ("nocb", "sym", "logc")               # flags for numeric values on a colour scale
+# flags for numeric values on a colour scale
+COLOUR = ("nocb", "sym", "logc")
 
 
 def label(arr: ArrayLike, default: str) -> str:
@@ -65,7 +66,8 @@ def diagonal(ax: Axes, x: ArrayLike, y: ArrayLike, flags: set[str]) -> None:
     lo = min(np.nanmin(xs), np.nanmin(ys))
     hi = max(np.nanmax(xs), np.nanmax(ys))
     logs = flags & {"logx", "logy", "logxy"}
-    ends = np.geomspace(lo, hi, 100) if logs and lo > 0 else np.linspace(lo, hi, 100)   # straight on any scale
+    # enough points to follow y = x on any scale
+    ends = np.geomspace(lo, hi, 100) if logs and lo > 0 else np.linspace(lo, hi, 100)
     ax.plot(ends, ends, color=mpl.rcParams["text.color"], linestyle="--", linewidth=1, marker="", alpha=0.6,
             zorder=3)
 
@@ -117,14 +119,17 @@ def spread(labels: list[mpl.text.Annotation]) -> None:
         return
     ax = labels[0].axes
     to_pt = 72 / ax.figure.dpi
+    # in points, where each line ends; y alone, x may be a category
     ends = np.array([ax.transData.transform((ax.viewLim.x0, float(a.xy[1])))[1] * to_pt
-                     for a in labels])          # in points, where each line ends; y alone, x may be a category
+                     for a in labels])
     gap = ENDLAB_GAP * max(a.get_fontsize() for a in labels)
-    blocks = [[i] for i in np.argsort(ends, kind="stable")]     # bottom to top
+    # bottom to top
+    blocks = [[i] for i in np.argsort(ends, kind="stable")]
 
     def place(block: list[int]) -> np.ndarray:
         return ends[block].mean() + gap * (np.arange(len(block)) - (len(block) - 1) / 2)
 
+    # a merge can make the new block reach its neighbours, so start over; there are only a few labels
     merged = True
     while merged:
         merged = False
@@ -152,6 +157,7 @@ def endlabels(ax: Axes) -> list[mpl.text.Annotation]:
                                   va="center", color=ln.get_color(), annotation_clip=False))
     if ax.get_legend() is not None:
         ax.get_legend().remove()
-    spread(labels) #TODO: review -> interval?
+    # once now, so that a layout measured before the first draw sees them spaced; _Spread repeats it at each draw
+    spread(labels)
     ax.add_artist(_Spread(labels))
     return labels

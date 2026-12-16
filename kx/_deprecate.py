@@ -20,7 +20,8 @@ def warn(old: str, new: str) -> None:
         return
     level, frame = 2, sys._getframe(1)
     while frame.f_back and frame.f_code.co_filename.startswith((PACKAGE, "<frozen importlib")):
-        level += frame.f_code.co_filename.startswith(PACKAGE)     # warnings skips the import system's own frame
+        # warnings skips the import system's own frame
+        level += frame.f_code.co_filename.startswith(PACKAGE)
         frame = frame.f_back
     warnings.warn(f"{old} is now {new}; the old name stops working in kx 2.0", KxDeprecationWarning,
                   stacklevel=level)

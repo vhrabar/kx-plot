@@ -36,7 +36,8 @@ def images(x: Any) -> list[np.ndarray]:
         if x.ndim == 2:
             x = x[None]
         elif x.ndim == 4 and x.shape[1] in CHANNELS and x.shape[-1] not in CHANNELS:
-            x = x.transpose(0, 2, 3, 1)         # channels first: (N, C, H, W)
+            # channels first: (N, C, H, W)
+            x = x.transpose(0, 2, 3, 1)
         elif x.ndim not in (3, 4):
             raise ValueError(f"images as one array are (N, H, W) or (N, H, W, C); got shape {x.shape}")
     out = [_image(v, i) for i, v in enumerate(x)]
@@ -247,7 +248,8 @@ def fit_figure(ax: Axes, rows: int, cols: int, side: float = 1.4) -> None:
     """A figure of its own sized to the image grid (`side` inches an image) and laid out constrained."""
     fig = ax.figure
     if len(fig.axes) != 1:
-        return                                  # a cell of a bigger figure keeps that figure
+        # a cell of a bigger figure keeps that figure
+        return
     fig.set_size_inches(max(2.5, cols * side + 0.6), max(2.0, rows * side + 0.4))
     if fig.get_layout_engine() is None:
         fig.set_layout_engine("constrained")

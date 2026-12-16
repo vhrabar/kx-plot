@@ -7,11 +7,13 @@ from typing import Any, Literal, NamedTuple
 from . import _theme
 from ._deprecate import warn
 
-COMMON_FLAGS = {"grid", "leg", "legout", "tight", "rot", "wrap",           # handled by kx.plot for every kind
+# handled by kx.plot for every kind
+COMMON_FLAGS = {"grid", "leg", "legout", "tight", "rot", "wrap",
                 "logx", "logy", "logxy", "symlogy", "zero", "eq", "pct", "si", "facet"}
+# pairs that ask for opposite things
 EXCLUSIVE = ({"logy", "logxy", "symlogy"}, {"logx", "logxy"}, {"zero", "logy"}, {"zero", "logxy"},
              {"pct", "si"}, {"sym", "logc"}, {"corr", "logc"},
-             {"ci", "stack"}, {"endlab", "leg"}, {"endlab", "legout"})     # pairs that ask for opposite things
+             {"ci", "stack"}, {"endlab", "leg"}, {"endlab", "legout"})
 
 ALIASES = {"sd": "std"}
 
@@ -21,14 +23,21 @@ class Kind:
     """A plot kind: draw(ax, x, y, z, flags) plus what kx.plot checks before drawing."""
     name: str
     draw: Callable[..., None]
-    flags: frozenset[str]                       # kind-specific flags, on top of COMMON_FLAGS
+    # kind-specific flags, on top of COMMON_FLAGS
+    flags: frozenset[str]
     needs_y: bool
-    check: Callable[[Any, Any, set[str]], None] | None     # check(y, z, flags) raises on bad input
-    takes_by: bool = False                      # draw also gets by= (group labels for x)
-    value_axis: str = "y"                       # where pct, si and zero apply: "x" for barh
-    takes_table: bool = False                   # x is a whole DataFrame (or 2-D array), with no y or z
-    panels: bool = False                        # draw splits ax into several axes (util.split) and returns them
-    projection: str | None = None               # draw needs this projection ("polar"); kx.plot swaps ax for one
+    # check(y, z, flags) raises on bad input
+    check: Callable[[Any, Any, set[str]], None] | None
+    # draw also gets by= (group labels for x)
+    takes_by: bool = False
+    # where pct, si and zero apply: "x" for barh
+    value_axis: str = "y"
+    # x is a whole DataFrame (or 2-D array), with no y or z
+    takes_table: bool = False
+    # draw splits ax into several axes (util.split) and returns them
+    panels: bool = False
+    # draw needs this projection ("polar"); kx.plot swaps ax for one
+    projection: str | None = None
 
 
 KINDS: dict[str, Kind] = {}

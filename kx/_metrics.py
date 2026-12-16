@@ -52,7 +52,8 @@ def _counts(y: ArrayLike, s: ArrayLike) -> tuple[np.ndarray, np.ndarray, np.ndar
     t, sc = _pair(y, s)
     order = np.argsort(-sc, kind="mergesort")
     t, sc = t[order], sc[order]
-    last = np.r_[np.flatnonzero(np.diff(sc)), len(sc) - 1]   # the last row of each run of tied scores
+    # the last row of each run of tied scores
+    last = np.r_[np.flatnonzero(np.diff(sc)), len(sc) - 1]
     tps = np.cumsum(t)[last]
     fps = (last + 1) - tps
     return tps, fps, sc[last], int(t.sum()), len(t) - int(t.sum())
@@ -141,7 +142,8 @@ def calibration(y: ArrayLike, s: ArrayLike, bins: int = 10) -> tuple[np.ndarray,
     t, sc = _pair(y, s)
     if sc.min() < 0 or sc.max() > 1:
         raise ValueError("calibration needs scores between 0 and 1, such as predicted probabilities")
-    which = np.clip(np.floor(sc * bins).astype(int), 0, bins - 1)     # a score of exactly 1 goes in the last bin
+    # a score of exactly 1 goes in the last bin
+    which = np.clip(np.floor(sc * bins).astype(int), 0, bins - 1)
     n = np.bincount(which, minlength=bins)
     full = n > 0
     mean = np.bincount(which, weights=sc, minlength=bins)[full] / n[full]
@@ -157,7 +159,8 @@ def thresholds(y: ArrayLike, s: ArrayLike) -> tuple[np.ndarray, np.ndarray, np.n
         raise ValueError("precision and recall need positives in y_true; it has only negatives")
     precision, recall = tps / (tps + fps), tps / pos
     with np.errstate(invalid="ignore"):
-        f1 = np.nan_to_num(2 * precision * recall / (precision + recall))     # 0 where both are 0
+        # 0 where both are 0
+        f1 = np.nan_to_num(2 * precision * recall / (precision + recall))
     return thr, precision, recall, f1
 
 
@@ -179,5 +182,7 @@ def knee(x: ArrayLike, y: ArrayLike) -> int:
         raise ValueError("x or y has NaN or inf values; drop those points first")
     span = np.ptp(xs) or 1.0, np.ptp(ys) or 1.0
     u, v = (xs - xs[0]) / span[0], (ys - ys[0]) / span[1]
-    ex, ey = u[-1], v[-1]                       # the chord from the first point to the last
-    return int(np.argmax(np.abs(u * ey - v * ex)))   # distance to the chord, up to its constant length
+    # the chord from the first point to the last
+    ex, ey = u[-1], v[-1]
+    # distance to the chord, up to its constant length
+    return int(np.argmax(np.abs(u * ey - v * ex)))

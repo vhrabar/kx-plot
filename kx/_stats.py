@@ -27,10 +27,12 @@ def ranks(a: ArrayLike) -> tuple[np.ndarray, float]:
     """Ranks from 1, tied values sharing the mean of their ranks, and Σ(t³ - t) over the runs of t ties."""
     v = np.asarray(a, dtype=float).ravel()
     order = np.argsort(v, kind="mergesort")
-    starts = np.r_[0, np.flatnonzero(np.diff(v[order])) + 1]   # the first row of each run of tied values
+    # the first row of each run of tied values
+    starts = np.r_[0, np.flatnonzero(np.diff(v[order])) + 1]
     sizes = np.diff(np.r_[starts, len(v)])
     out = np.empty(len(v))
-    out[order] = np.repeat(starts + (sizes + 1) / 2, sizes)    # mean of ranks starts+1 .. starts+size
+    # mean of ranks starts+1 .. starts+size
+    out[order] = np.repeat(starts + (sizes + 1) / 2, sizes)
     return out, float((sizes ** 3 - sizes).sum())
 
 
@@ -47,7 +49,8 @@ def _gamma_q(a: float, x: float) -> float:
             if abs(term) < abs(total) * 1e-15:
                 break
         return max(0.0, 1 - total * math.exp(log_front))
-    tiny = 1e-300                               # modified Lentz, as in Numerical Recipes' gcf
+    # modified Lentz, as in Numerical Recipes' gcf
+    tiny = 1e-300
     b = x + 1 - a
     c, d = 1 / tiny, 1 / b
     h = d
@@ -76,7 +79,8 @@ def bootstrap(values: ArrayLike, n_boot: int = 1000, seed: int = 0) -> tuple[flo
     if len(v) < 2:
         return (float(v[0]), float(v[0])) if len(v) else (math.nan, math.nan)
     rng = np.random.default_rng(seed)
-    rows = max(1, BOOT_CELLS // len(v))         # resamples per chunk, so a long series does not fill memory
+    # resamples per chunk, so a long series does not fill memory
+    rows = max(1, BOOT_CELLS // len(v))
     means = np.concatenate([v[rng.integers(0, len(v), (min(rows, n_boot - i), len(v)))].mean(axis=1)
                             for i in range(0, n_boot, rows)])
     lo, hi = np.percentile(means, [2.5, 97.5])

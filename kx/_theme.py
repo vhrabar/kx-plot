@@ -71,11 +71,7 @@ def _register_cmaps() -> None:
             mpl.colormaps.register(cmap)
     for name, brewer in BREWER_CMAPS.items():
         if name not in mpl.colormaps:
-            # mpl.colormaps.register(mpl.colormaps[brewer], name=name)
-            # older mpl syntax
-            cmap = mpl.colormaps[brewer]
-            cmap.name = name
-            mpl.colormaps.register(cmap)
+            mpl.colormaps.register(mpl.colormaps[brewer], name=name)
 
 
 _register_cmaps()
@@ -113,7 +109,8 @@ def _register_cmap(name: str, colors: Sequence[Any] | Colormap) -> None:
         new.name = name
     else:
         new = LinearSegmentedColormap.from_list(name, _hexes(colors, least=2))
-    for old in (name, f"{name}_r"):             # the old map, and a reversed copy kx.use made of it
+    # the old map, and a reversed copy kx.use made of it
+    for old in (name, f"{name}_r"):
         if old in mpl.colormaps:
             mpl.colormaps.unregister(old)
     mpl.colormaps.register(new, name=name)
@@ -149,9 +146,11 @@ def use(theme: str = "dark", palette: str | list[str] | None = None, cmap: str |
     """
     if cmap is not None and cmap.removesuffix("_r") not in cmaps():
         raise ValueError(f"unknown cmap {cmap!r}. Available: {cmaps()} (add '_r' to reverse)")
-    plt.style.use(["default", style_path(theme)])      # reset first so themes never mix
+    # reset first so themes never mix
+    plt.style.use(["default", style_path(theme)])
     if cmap:
-        if cmap not in mpl.colormaps:                   # '<name>_r' that matplotlib does not ship
+        # '<name>_r' that matplotlib does not ship
+        if cmap not in mpl.colormaps:
             mpl.colormaps.register(mpl.colormaps[cmap.removesuffix("_r")].reversed(), name=cmap)
         plt.rcParams["image.cmap"] = cmap
     if palette:

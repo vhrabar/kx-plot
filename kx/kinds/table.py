@@ -62,13 +62,15 @@ def _heat_frame(x: Any, flags: set[str], name: str) -> tuple[pd.DataFrame, dict[
     """The numbers heat and cluster colour (corr = the correlations of the numeric columns) and their colour
     scale, as a frame of kx's own: the row labels a pandas index, or 0..n-1."""
     df = wrap(x)
-    cols = [df.get_column(c) for c in df.columns]    # get_column: a 2-D array's columns are named 0, 1, ...
+    # get_column: a 2-D array's columns are named 0, 1, ...
+    cols = [df.get_column(c) for c in df.columns]
     rows, names = _labels(df)
     if "corr" in flags:
         cols = [s for s in cols if _number(s)]
         keys = pd.Index([s.name for s in cols], name=names)
         frame = pd.DataFrame(_stats.corr(_floats(cols, len(df))), index=keys, columns=keys)
-        return frame, {"cmap": "rdbu", "norm": mpl.colors.Normalize(-1, 1)}   # r's scale, whatever the data
+        # r's scale, whatever the data
+        return frame, {"cmap": "rdbu", "norm": mpl.colors.Normalize(-1, 1)}
     text = [str(s.name) for s in cols if not _number(s)]
     if text:
         raise ValueError(f"kind {name!r} colours numbers; columns {text} are not. "
@@ -100,7 +102,8 @@ def crosstab(ax: Axes, x: ArrayLike, y: ArrayLike, z: None, flags: set[str], **k
     if "norm" in flags:
         with np.errstate(invalid="ignore", divide="ignore"):
             counts = counts / counts.sum()
-    if "logc" in flags:                         # log(0) has no colour: leave those cells empty
+    # log(0) has no colour: leave those cells empty
+    if "logc" in flags:
         counts = counts.where(counts > 0)
     share = "norm" in flags
     _matrix(ax, counts, flags, "share" if share else "count", "{:.0%}" if share else "{:g}",
@@ -144,14 +147,16 @@ def missing(ax: Axes, x: Any, y: None, z: None, flags: set[str], **kw: Any) -> N
     names = np.array([str(c) for c in df.columns], dtype=object)
     if "all" not in flags:
         names, share = names[share > 0], share[share > 0]
-    if not len(share):                          # nothing to draw is an answer too, not an error
+    # nothing to draw is an answer too, not an error
+    if not len(share):
         ax.text(0.5, 0.5, "no missing values", ha="center", va="center", transform=ax.transAxes)
         ax.set_xticks([])
         ax.set_yticks([])
         return
     _bars(ax, names, [("missing", np.asarray(share, dtype=float))],
           {"sort", *(flags & {"ann"})}, True, fmt="{:.1%}", **kw)
-    ax.invert_yaxis()                           # largest on top
+    # largest on top
+    ax.invert_yaxis()
     ax.xaxis.set_major_formatter(mpl.ticker.PercentFormatter(1))
     ax.set_xlabel("missing")
 
@@ -162,13 +167,15 @@ def nullmap(ax: Axes, x: Any, y: None, z: None, flags: set[str], **kw: Any) -> N
     palette's first colour on the background. sort = the rows with the most missing on top. kw: ax.imshow."""
     df = wrap(x)
     gaps = _gaps(df)
-    if "sort" in flags:                         # most missing first; ties by pattern, so the same gaps form a block
+    # most missing first; ties by pattern, so the same gaps form a block
+    if "sort" in flags:
         gaps = gaps[np.lexsort([*(~gaps[:, j] for j in reversed(range(gaps.shape[1]))), -gaps.sum(axis=1)])]
     colours = mpl.colors.ListedColormap([ax.get_facecolor(), mpl.colors.to_rgba("C0")])
     ax.imshow(gaps.astype(float), **{"cmap": colours, "vmin": 0, "vmax": 1, "interpolation": "nearest",
                                      "aspect": "auto", **kw})
     ax.set_xticks(range(gaps.shape[1]), [str(c) for c in df.columns])
-    ax.yaxis.set_major_locator(mpl.ticker.MaxNLocator(10, integer=True))    # row positions, not every row
+    # row positions, not every row
+    ax.yaxis.set_major_locator(mpl.ticker.MaxNLocator(10, integer=True))
     ax.set_ylabel("row, most missing first" if "sort" in flags else "row")
 
 
@@ -185,9 +192,11 @@ def hexbin(ax: Axes, x: ArrayLike, y: ArrayLike, z: ArrayLike | None, flags: set
     cols = [np.asarray(a, dtype=float).ravel() for a in (x, y, z) if a is not None]
     keep = np.logical_and.reduce([np.isfinite(c) for c in cols])
     xs, ys, *zs = (c[keep] for c in cols)
-    if z is None:                               # counts; LogNorm, as bins="log" stores log10 counts before 3.8
+    # counts, on the same log scale as every other kind with logc
+    if z is None:
         style = {"mincnt": 1, "norm": mpl.colors.LogNorm() if "logc" in flags else None}
-    else:                                       # mincnt left out: cells with any point, on every matplotlib
+    else:
+        # without mincnt, every cell with a point is drawn
         style = {"C": zs[0], "reduce_C_function": np.mean, "norm": norm(zs[0], flags)}
     hb = ax.hexbin(xs, ys, **{**style, **kw})
     colorbar(ax, hb, "count" if z is None else label(z, "z"), flags)
@@ -249,7 +258,8 @@ def pair(ax: Axes, x: Any, y: None, z: None, flags: set[str], by: ArrayLike | No
     groups, masks = _levels(by) if by is not None else ([None], [np.ones(n, dtype=bool)])
     colors = plt.rcParams["axes.prop_cycle"].by_key()["color"]
     fig = ax.figure
-    if len(fig.axes) == 1:                      # a figure of its own: sized to the matrix, legend kept inside
+    # a figure of its own: sized to the matrix, legend kept inside
+    if len(fig.axes) == 1:
         side = max(plt.rcParams["figure.figsize"][1], 1.8 * k)
         fig.set_size_inches(side + (1.5 if by is not None else 0), side)
         if fig.get_layout_engine() is None:
@@ -260,7 +270,8 @@ def pair(ax: Axes, x: Any, y: None, z: None, flags: set[str], by: ArrayLike | No
             a = axs[r, c]
             if r:
                 a.sharex(axs[0, c])
-            if c != (1 if r == 0 else 0):       # y shared along the row; the diagonal's density has its own inset
+            # y shared along the row; the diagonal's density has its own inset
+            if c != (1 if r == 0 else 0):
                 a.sharey(axs[r, 1 if r == 0 else 0])
             a.tick_params(labelbottom=r == k - 1, labelleft=c == 0)
             if r == k - 1:
@@ -278,7 +289,8 @@ def pair(ax: Axes, x: Any, y: None, z: None, flags: set[str], by: ArrayLike | No
                     axs[r, c].scatter(rows[:, c], rows[:, r],
                                       **{"s": size, "color": color, "alpha": alpha, "linewidths": 0,
                                          "label": g, **kw})
-    for c in range(k):                          # the density on an inset sharing x only, so the row keeps its y
+    # the density on an inset sharing x only, so the row keeps its y
+    for c in range(k):
         dens = axs[c, c].inset_axes([0, 0, 1, 1], sharex=axs[c, c])
         dens.set_axis_off()
         col = values[:, c]
@@ -291,17 +303,21 @@ def pair(ax: Axes, x: Any, y: None, z: None, flags: set[str], by: ArrayLike | No
             v = col[np.asarray(m)]
             v = v[np.isfinite(v)]
             if len(v) < 2 or v.min() == v.max():
-                continue                        # one value has no spread to smooth
+                # one value has no spread to smooth
+                continue
             d = density(v, grid, bandwidth(v))
             dens.plot(grid, d, color=colors[i % len(colors)], linewidth=1.5)
             dens.fill_between(grid, d, color=colors[i % len(colors)], alpha=0.15, linewidth=0)
         dens.set_ylim(bottom=0)
-        axs[c, c].set_xlim(limits)              # the curve's margins must not widen the shared column
-    if by is not None:                          # one legend for the matrix, beside its top-right panel
+        # the curve's margins must not widen the shared column
+        axs[c, c].set_xlim(limits)
+    # one legend for the matrix, beside its top-right panel
+    if by is not None:
         legend = axs[0, -1].legend(*axs[0, 1].get_legend_handles_labels(), title=label(by, "by"),
                                    loc="upper left", bbox_to_anchor=(1.05, 1), markerscale=2)
         for h in legend.legend_handles:
-            h.set_alpha(1)                      # the faded points at full colour
+            # the faded points at full colour
+            h.set_alpha(1)
     return axs.ravel()
 
 
@@ -315,9 +331,11 @@ def _dendrogram(ax: Axes, z: np.ndarray, side: str) -> None:
     for k, (a, b, h, _) in enumerate(z):
         a, b = int(a), int(b)
         xa, xb = place[a], place[b]
-        segments.append([(xa, height[a]), (xa, h), (xb, h), (xb, height[b])])   # the U joining a and b
+        # the U joining a and b
+        segments.append([(xa, height[a]), (xa, h), (xb, h), (xb, height[b])])
         place[n + k], height[n + k] = (xa + xb) / 2, h
-    if side == "left":                          # rows run down y, heights grow to the left
+    # rows run down y, heights grow to the left
+    if side == "left":
         segments = [[(-hh, pos) for pos, hh in seg] for seg in segments]
     ax.add_collection(LineCollection(segments, color=plt.rcParams["text.color"], linewidth=0.8))
     top = float(z[:, 2].max()) or 1.0
@@ -341,7 +359,8 @@ def cluster(ax: Axes, x: Any, y: None, z: None, flags: set[str], method: str = "
     if not np.isfinite(values).all():
         raise ValueError("kind 'cluster' needs every cell; fill or drop the NaNs first (df.dropna())")
     trees = {}
-    if "corr" in flags:                         # one order for both: the matrix stays symmetric
+    # one order for both: the matrix stays symmetric
+    if "corr" in flags:
         if len(frame) > 1:
             trees["rows"] = trees["cols"] = _stats.linkage(1 - np.abs(values), method, distances=True)
     else:
@@ -357,7 +376,8 @@ def cluster(ax: Axes, x: Any, y: None, z: None, flags: set[str], method: str = "
     left.sharey(cells)
     im = _matrix(cells, frame.iloc[rows, cols], flags | {"nocb"}, "", "{:.2f}" if "corr" in flags else "{:.3g}",
                  **{**style, "aspect": "auto", **kw})
-    cells.yaxis.tick_right()                    # the left side belongs to the tree
+    # the left side belongs to the tree
+    cells.yaxis.tick_right()
     cells.yaxis.set_label_position("right")
     if "cols" in trees:
         _dendrogram(top, trees["cols"], "top")
@@ -369,14 +389,16 @@ def cluster(ax: Axes, x: Any, y: None, z: None, flags: set[str], method: str = "
         left.set_axis_off()
     if "nocb" in flags:
         corner.remove()
-    else:                                       # the empty corner holds the colorbar
+    else:
+        # the empty corner holds the colorbar
         corner.set_axis_off()
         cax = corner.inset_axes([0.1, 0.1, 0.12, 0.8])
         corner.figure.colorbar(im, cax=cax, label="r" if "corr" in flags else "")
     return np.array([top, left, cells])
 
 
-GAP = 0.02                                      # mosaic: space between columns and between tiles, axes fraction
+# mosaic: space between columns and between tiles, axes fraction
+GAP = 0.02
 
 
 def _check_mosaic(y: ArrayLike, z: ArrayLike | None, flags: set[str]) -> None:
@@ -402,7 +424,8 @@ def mosaic(ax: Axes, x: ArrayLike, y: ArrayLike, z: ArrayLike | None, flags: set
     xs, xm = _levels(x)
     ys, ym = _levels(y)
     zs, zm = _levels(z) if z is not None else ([None], [np.ones(np.size(x), dtype=bool)])
-    counts = np.array([[[np.sum(a & b & c) for c in zm] for b in ym] for a in xm], dtype=float)   # x, y, z
+    # rows per category of x, y and z
+    counts = np.array([[[np.sum(a & b & c) for c in zm] for b in ym] for a in xm], dtype=float)
     total = counts.sum()
     cycle = plt.rcParams["axes.prop_cycle"].by_key()["color"]
     width = 1 - GAP * (len(xs) - 1)
@@ -411,7 +434,8 @@ def mosaic(ax: Axes, x: ArrayLike, y: ArrayLike, z: ArrayLike | None, flags: set
     for i in range(len(xs)):
         w = width * counts[i].sum() / total
         centres.append(left + w / 2)
-        top = 1.0                               # the first y category on top, read like a table
+        # the first y category on top, read like a table
+        top = 1.0
         column = counts[i].sum()
         # account for unused category
         if not column:
@@ -419,7 +443,8 @@ def mosaic(ax: Axes, x: ArrayLike, y: ArrayLike, z: ArrayLike | None, flags: set
             continue
         for j in range(len(ys)):
             h = (1 - GAP * (len(ys) - 1)) * counts[i, j].sum() / column
-            gap = min(GAP / 2, 0.2 * w / max(len(zs) - 1, 1))    # a thin column gets thin gaps, never negative
+            # a thin column gets thin gaps, never negative
+            gap = min(GAP / 2, 0.2 * w / max(len(zs) - 1, 1))
             inner = w - gap * (len(zs) - 1)
             x0 = left
             for k in range(len(zs)):
@@ -428,13 +453,15 @@ def mosaic(ax: Axes, x: ArrayLike, y: ArrayLike, z: ArrayLike | None, flags: set
                 color = _shade(cycle[j % len(cycle)], k, len(zs))
                 ax.add_patch(mpl.patches.Rectangle((x0, top - h), part, h, **{"facecolor": color,
                                                                                 "linewidth": 0, **kw}))
-                if "ann" in flags and n and part > 0.018 and h > 0.04:   # a sliver has no room for a number
+                # a sliver has no room for a number
+                if "ann" in flags and n and part > 0.018 and h > 0.04:
                     ax.text(x0 + part / 2, top - h / 2, f"{n:g}", ha="center", va="center", color=ink(color),
                             fontsize="small", path_effects=[])
                 x0 += part + gap
             top -= h + GAP
         left += w + GAP
-    for j, name in enumerate(ys):               # one legend entry per colour: y, or y / z with a z
+    # one legend entry per colour: y, or y / z with a z
+    for j, name in enumerate(ys):
         for k, zname in enumerate(zs):
             ax.add_patch(mpl.patches.Rectangle((0, 0), 0, 0, facecolor=_shade(cycle[j % len(cycle)], k, len(zs)),
                                                label=name if zname is None else f"{name} / {zname}"))
@@ -455,7 +482,8 @@ def _legend_beside(ax: Axes, title: str) -> None:
         ax.figure.set_layout_engine("constrained")
 
 
-Node = tuple[str, int, list]                    # a category, its count and its children, for treemap and sunburst
+# a category, its count and its children, for treemap and sunburst
+Node = tuple[str, int, list]
 
 
 def _check_tree(y: ArrayLike, z: ArrayLike | None, flags: set[str]) -> None:
@@ -503,7 +531,8 @@ def squarify(sizes: list[float], x: float, y: float, w: float, h: float) -> list
             row.append(areas[i + len(row)])
         thick = sum(row) / side
         pos = 0.0
-        for a in row:                           # the row fills the short side; it eats into the long one
+        # the row fills the short side; it eats into the long one
+        for a in row:
             long = a / thick
             rects.append((x, y + pos, thick, long) if w >= h else (x + pos, y + h - thick, long, thick))
             pos += long
@@ -540,10 +569,12 @@ def treemap(ax: Axes, x: ArrayLike, y: ArrayLike | None, z: ArrayLike | None, fl
             ax.add_patch(mpl.patches.Rectangle(rect[:2], *rect[2:], **{"facecolor": fill, "edgecolor": face,
                                                                        "linewidth": 2.5 - d, **kw}))
             if d == 0:
-                ax.add_patch(mpl.patches.Rectangle((0, 0), 0, 0, facecolor=fill, label=name))   # legend handle
+                # legend handle
+                ax.add_patch(mpl.patches.Rectangle((0, 0), 0, 0, facecolor=fill, label=name))
             if children:
                 draw(children, rect, d + 1, colour, (*path, name))
-            elif "ann" in flags and rect[2] > 0.08 and rect[3] > 0.07:   # the path below x: colour says x
+            elif "ann" in flags and rect[2] > 0.08 and rect[3] > 0.07:
+                # the path below x: colour says x
                 text = " / ".join((*path, name)[1:] if d else (name,))
                 ax.text(rect[0] + rect[2] / 2, rect[1] + rect[3] / 2, f"{text}\n{n:g}", ha="center",
                         va="center", color=ink(fill), fontsize="small", path_effects=[])
@@ -578,14 +609,16 @@ def sunburst(ax: Axes, x: ArrayLike, y: ArrayLike | None, z: ArrayLike | None, f
             ax.bar(start + span / 2, ring, width=span, bottom=bottom, **{"color": fill, "edgecolor": face,
                                                                          "linewidth": 1, **kw})
             if d == 0:
-                ax.bar(0, 0, width=0, color=fill, label=name)                   # legend handle
+                # legend handle
+                ax.bar(0, 0, width=0, color=fill, label=name)
             if "ann" in flags and span * (bottom + ring / 2) > 0.25:
                 ax.text(start + span / 2, bottom + ring / 2, str(name), ha="center", va="center",
                         color=ink(fill), fontsize="small", path_effects=[])
             draw(children, start, d + 1, colour)
             start += span
     draw(nodes, 0.0, 0, None)
-    ax.set_theta_offset(np.pi / 2)              # from 12 o'clock, clockwise
+    # from 12 o'clock, clockwise
+    ax.set_theta_offset(np.pi / 2)
     ax.set_theta_direction(-1)
     ax.set_ylim(0, 1)
     ax.set_axis_off()

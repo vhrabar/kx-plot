@@ -32,7 +32,8 @@ from .._spec import kind
 from .._util import split
 from .basic import _levels
 
-MAX_CLASSES = 20                                # imgrid rows: one per class
+# imgrid rows: one per class
+MAX_CLASSES = 20
 
 
 def _check_labelled(name: str) -> Any:
@@ -80,7 +81,8 @@ def imgrid(ax: Axes, x: Any, y: ArrayLike | None, z: None, flags: set[str], n: i
             bare(a)
             show(a, img, **kw)
             shown.append(a)
-        for a in row[len(picks):]:              # a class with fewer images than n leaves its row short
+        # a class with fewer images than n leaves its row short
+        for a in row[len(picks):]:
             a.remove()
         row[0].set_ylabel(str(cls), rotation=0, ha="right", va="center")
     return np.array(shown)
@@ -136,7 +138,8 @@ def colorhist(ax: Axes, x: Any, y: ArrayLike | None, z: None, flags: set[str], b
     names, groups = _classes(x, y)
     hists, channels = histograms(x, groups, bins, "hsv" in flags)
     fig = ax.figure
-    if len(fig.axes) == 1:                      # a figure of its own: each channel the size of a small plot
+    # a figure of its own: each channel the size of a small plot
+    if len(fig.axes) == 1:
         w, h = plt.rcParams["figure.figsize"]
         fig.set_size_inches(len(channels) * w * 0.7 + 1, h * (0.4 + 0.08 * len(names) if "map" in flags else 0.8))
         if fig.get_layout_engine() is None:
@@ -156,7 +159,8 @@ def colorhist(ax: Axes, x: Any, y: ArrayLike | None, z: None, flags: set[str], b
         return axs
     colours = plt.rcParams["axes.prop_cycle"].by_key()["color"]
     for c, (a, channel) in enumerate(zip(axs, channels, strict=True)):
-        for g, name in enumerate(names):          # past the palette's colours, the lines repeat them dashed
+        # past the palette's colours, the lines repeat them dashed
+        for g, name in enumerate(names):
             a.plot(centres, hists[g, c], **{"label": name, "color": colours[g % len(colours)],
                                             "linestyle": ("-", "--", ":")[g // len(colours) % 3], **kw})
         a.set_title(channel)
@@ -166,13 +170,15 @@ def colorhist(ax: Axes, x: Any, y: ArrayLike | None, z: None, flags: set[str], b
             a.sharey(axs[0])
             a.tick_params(labelleft=False)
     axs[0].set_ylabel("share of pixels")
-    axs[0].set_ylim(0, float(hists.max()) * 1.05 or 1)   # the highest line of any channel, not just the first
+    # the highest line of any channel, not just the first
+    axs[0].set_ylim(0, float(hists.max()) * 1.05 or 1)
     if y is not None:
         axs[-1].legend(title=getattr(y, "name", None), loc="upper left", bbox_to_anchor=(1.02, 1))
     return axs
 
 
-CHANNEL_INK = {"red": "#d62728", "green": "#2ca02c", "blue": "#1f77b4"}   # imhist: each channel in its colour
+# imhist: each channel in its colour
+CHANNEL_INK = {"red": "#d62728", "green": "#2ca02c", "blue": "#1f77b4"}
 
 
 def _picks(x: Any, n: int | None, seed: int, idx: list[int] | None, default: int) -> list[int]:
@@ -198,7 +204,8 @@ def imhist(ax: Axes, x: Any, y: ArrayLike | None, z: None, flags: set[str], n: i
     picks = _picks(x, n, seed, idx, 4)
     names = np.asarray(y, dtype=object).ravel() if y is not None else None
     fig = ax.figure
-    if len(fig.axes) == 1:                      # a figure of its own: a short row per image
+    # a figure of its own: a short row per image
+    if len(fig.axes) == 1:
         fig.set_size_inches(7, 0.4 + 1.9 * len(picks))
         if fig.get_layout_engine() is None:
             fig.set_layout_engine("constrained")
@@ -255,7 +262,8 @@ def segmask(ax: Axes, x: Any, y: Any, z: Any | None, flags: set[str], n: int | N
     guess = masks(z, picks) if z is not None else [None] * len(picks)
     cols = 3
     fig = ax.figure
-    if len(fig.axes) == 1:                      # a figure of its own: a short row per image
+    # a figure of its own: a short row per image
+    if len(fig.axes) == 1:
         fig.set_size_inches(6.5, 0.5 + 2.1 * len(picks))
         if fig.get_layout_engine() is None:
             fig.set_layout_engine("constrained")
@@ -308,7 +316,8 @@ def saliency(ax: Axes, x: Any, y: Any, z: ArrayLike | None, flags: set[str], n: 
     picks = _picks(x, n, seed, idx, 4)
     captions = np.asarray(z, dtype=object).ravel() if z is not None else None
     fig = ax.figure
-    if len(fig.axes) == 1:                      # a figure of its own: a short row per image
+    # a figure of its own: a short row per image
+    if len(fig.axes) == 1:
         fig.set_size_inches(5.2, 0.5 + 2.1 * len(picks))
         if fig.get_layout_engine() is None:
             fig.set_layout_engine("constrained")
@@ -328,7 +337,8 @@ def saliency(ax: Axes, x: Any, y: Any, z: ArrayLike | None, flags: set[str], n: 
     grid[0, 0].set_title("image", fontsize="small")
     if captions is None:
         grid[0, 1].set_title("saliency", fontsize="small")
-    scale = mpl.cm.ScalarMappable(norm=shown.norm, cmap=shown.get_cmap())   # full colour, not the overlay's alpha
+    # full colour, not the overlay's alpha
+    scale = mpl.cm.ScalarMappable(norm=shown.norm, cmap=shown.get_cmap())
     fig.colorbar(scale, ax=list(grid[:, 1]), label="saliency", shrink=0.8)
     return grid.ravel()
 
@@ -370,7 +380,8 @@ def miscls(ax: Axes, x: Any, y: ArrayLike, z: Any, flags: set[str], n: int = 16,
         ax.text(0.5, 0.5, "no misclassified images", ha="center", va="center", transform=ax.transAxes)
         ax.set_axis_off()
         return np.array([ax])
-    if confidence is not None:                  # the most confident mistakes first: what the model is surest of
+    # the most confident mistakes first: what the model is surest of
+    if confidence is not None:
         picks = list(wrong[np.argsort(-confidence[wrong], kind="stable")][:n])
     else:
         picks = sorted(np.random.default_rng(seed).choice(wrong, min(n, len(wrong)), replace=False))
@@ -383,6 +394,8 @@ def miscls(ax: Axes, x: Any, y: ArrayLike, z: Any, flags: set[str], n: int = 16,
         show(a, img, **kw)
         sure = f" ({confidence[i]:.2f})" if confidence is not None else ""
         a.set_title(f"{truth[i]} → {pred[i]}{sure}", fontsize="small")
-    if alone:                                   # how many there are in all, under a figure of its own
-        axs[0].figure.supxlabel(f"{len(wrong)} of {total} wrong", fontsize="small")   # the layout leaves it room
+    # how many there are in all, under a figure of its own
+    if alone:
+        # the layout leaves it room
+        axs[0].figure.supxlabel(f"{len(wrong)} of {total} wrong", fontsize="small")
     return axs

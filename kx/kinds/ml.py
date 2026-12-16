@@ -34,7 +34,8 @@ from .basic import _bars, _check_scatter, _legend_right, _levels, band, scatter
 from .dist import _hist
 from .table import _matrix, hexbin
 
-HEXBIN = 5000                                   # pva: more points than this draw as hexagons
+# pva: more points than this draw as hexagons
+HEXBIN = 5000
 
 
 def _flat(a: ArrayLike, name: str) -> np.ndarray:
@@ -66,7 +67,8 @@ def cm(ax: Axes, x: ArrayLike, y: ArrayLike, z: None, flags: set[str], **kw: Any
     labels = classes(t, p)
     frame = pd.DataFrame(confusion(t, p, labels), index=pd.Index(labels, name="true"),
                          columns=pd.Index(labels, name="predicted"))
-    if "norm" in flags:                         # a class never true has no row total: its cells stay blank
+    # a class never true has no row total: its cells stay blank
+    if "norm" in flags:
         frame = frame.div(frame.sum(axis=1).replace(0, np.nan), axis=0)
         _matrix(ax, frame, flags, "share of true class", "{:.0%}", **{"vmin": 0, "vmax": 1, **kw})
     else:
@@ -142,10 +144,12 @@ def pr(ax: Axes, x: ArrayLike, y: ArrayLike, z: ArrayLike | None, flags: set[str
     z = a second model's score; a 2-D score (one column per class) draws one curve and baseline per class,
     one-vs-rest. pos= names the positive label. kw: the curves (ax.plot)."""
     curves = _scored(x, y, z, pos)
-    shared = len(curves) == 1 or z is not None              # y and z score the same truth: one baseline
+    # y and z score the same truth: one baseline
+    shared = len(curves) == 1 or z is not None
     for t, s, name in curves:
         precision, recall, _ = pr_curve(t, s)
-        ln, = ax.plot(recall, precision, **{"drawstyle": "steps-pre",      # the steps AP sums
+        # steps-pre: the steps that average precision sums
+        ln, = ax.plot(recall, precision, **{"drawstyle": "steps-pre",
                                             "label": f"{name} (AP {pr_ap(t, s):.2f})", **kw})
         if not shared:
             _chance(ax, [0, 1], [t.mean()] * 2, ln.get_color())
@@ -166,7 +170,8 @@ def calib(ax: Axes, x: ArrayLike, y: ArrayLike, z: ArrayLike | None, flags: set[
     most = max(n.max() for _, _, _, n, _ in curves)
     for name, mean, rate, n, score in curves:
         ln, = ax.plot(mean, rate, **{"marker": "", "clip_on": False, "label": f"{name} (Brier {score:.3f})", **kw})
-        ax.scatter(mean, rate, s=10 + 90 * n / most, color=ln.get_color(), zorder=3, clip_on=False)   # 0 and 1 too
+        # not clipped: the dots at 0 and 1 are drawn whole
+        ax.scatter(mean, rate, s=10 + 90 * n / most, color=ln.get_color(), zorder=3, clip_on=False)
     _chance(ax, [0, 1], [0, 1])
     ax.set_aspect("equal")
     _unit(ax, "mean score", "observed positive rate", "upper left")
@@ -229,7 +234,8 @@ def thresh(ax: Axes, x: ArrayLike, y: ArrayLike, z: None, flags: set[str], pos: 
     for values, name in ((precision, "precision"), (recall, "recall"), (f1, "F1")):
         ax.plot(thr, values, **{"label": name, **kw})
     if "best" in flags:
-        i = int(np.argmax(f1))                  # ties: the highest threshold, the fewest positives
+        # ties: the highest threshold, the fewest positives
+        i = int(np.argmax(f1))
         _best(ax, thr[i], f"best F1 {f1[i]:.2f} at {thr[i]:.3g}")
     ax.set_ylim(0, 1.02)
     ax.set_xlabel(f"threshold on {label(y, 'score')}")
@@ -240,10 +246,12 @@ def _ranked(ax: Axes, x: ArrayLike, y: ArrayLike, z: ArrayLike | None, lift: boo
             **kw: Any) -> None:
     """gain or lift of each model against the share of rows taken, best scores first."""
     curves = _scored(x, y, z, pos)
-    shared = len(curves) == 1 or z is not None              # y and z score the same truth: one perfect model
+    # y and z score the same truth: one perfect model
+    shared = len(curves) == 1 or z is not None
     for t, s, name in curves:
         taken, found = gains(t, s)
-        if lift:                                # found / taken, from the first rows taken on
+        # found / taken, from the first rows taken on
+        if lift:
             ln, = ax.plot(taken[1:], found[1:] / taken[1:], **{"label": name, **kw})
         else:
             ln, = ax.plot(taken, found, **{"label": name, **kw})
@@ -253,7 +261,8 @@ def _ranked(ax: Axes, x: ArrayLike, y: ArrayLike, z: ArrayLike | None, lift: boo
         _chance(ax, [0, 1], [1, 1])
     else:
         if shared:
-            rate = curves[0][0].mean()          # the perfect model takes every positive first
+            # the perfect model takes every positive first
+            rate = curves[0][0].mean()
             ax.plot([0, rate, 1], [0, 1, 1], color=plt.rcParams["text.color"], linestyle="--", linewidth=1,
                     marker="", alpha=0.6, label="perfect")
         _chance(ax, [0, 1], [0, 1])
@@ -311,9 +320,11 @@ def pva(ax: Axes, x: ArrayLike, y: ArrayLike, z: None, flags: set[str], **kw: An
             va="top", bbox={"boxstyle": "round", "facecolor": ax.get_facecolor(), "edgecolor": "none",
                             "alpha": 0.85})
     xs, ys = np.asarray(x, dtype=float), np.asarray(y, dtype=float)
-    lo, hi = min(np.nanmin(xs), np.nanmin(ys)), max(np.nanmax(xs), np.nanmax(ys))   # gaps skipped, as pandas
+    # gaps skipped, as pandas
+    lo, hi = min(np.nanmin(xs), np.nanmin(ys)), max(np.nanmax(xs), np.nanmax(ys))
     pad = 0.03 * (hi - lo) or 1.0
-    ax.set_xlim(lo - pad, hi + pad)             # one range on both axes: a square, also in a kx.grid panel
+    # one range on both axes: a square, also in a kx.grid panel
+    ax.set_xlim(lo - pad, hi + pad)
     ax.set_ylim(lo - pad, hi + pad)
     ax.set_aspect("equal")
     ax.set_xlabel(label(x, "actual"))
@@ -326,7 +337,8 @@ def resid(ax: Axes, x: ArrayLike, y: ArrayLike, z: ArrayLike | None, flags: set[
     Above it the model guessed too low, below too high; a funnel means the error grows with the prediction.
     z colours the points as in scatter (a colorbar for numbers, a legend for categories), with nocb, sym and logc.
     kw: ax.scatter."""
-    fit_errors(x, y)                            # same lengths, no NaN
+    # same lengths, no NaN
+    fit_errors(x, y)
     a, p = np.asarray(x, dtype=float).ravel(), np.asarray(y, dtype=float).ravel()
     scatter(ax, p, a - p, z, flags & set(COLOUR), **kw)
     ax.axhline(0, color=plt.rcParams["text.color"], linestyle="--", linewidth=1, alpha=0.6, zorder=1)
@@ -355,13 +367,15 @@ def imp(ax: Axes, x: ArrayLike, y: ArrayLike, z: ArrayLike | None, flags: set[st
     order = np.argsort(-values, kind="stable")[:top]
     err = {} if spread is None else {"xerr": spread[order], "ecolor": plt.rcParams["text.color"], "capsize": 3}
     _bars(ax, names[order], [(label(y, "importance"), values[order])], set(), True, **{**err, **kw})
-    ax.invert_yaxis()                           # largest on top
+    # largest on top
+    ax.invert_yaxis()
     left = len(names) - len(order)
     ax.set_ylabel(label(x, "feature") + (f", top {top} ({left} left out)" if left else ""))
     ax.set_xlabel(label(y, "importance") + (f" ± {label(z, 'z')}" if z is not None else ""))
 
 
-HIGH = ("acc", "auc", "f1", "precision", "recall")    # metrics that are better high; the rest, like loss, low
+# metrics that are better high; the rest, like loss, low
+HIGH = ("acc", "auc", "f1", "precision", "recall")
 
 
 @kind("loss", flags=("best",), table=True)
@@ -383,7 +397,8 @@ def loss(ax: Axes, x: Any, y: None, z: None, flags: set[str], **kw: Any) -> None
         values = np.asarray(x.get_column(c).to_numpy(), dtype=float)
         ln, = ax.plot(epochs, values, **{"label": c, "color": "C0", **style, **kw})
     if "best" in flags:
-        watch = pair[-1]                        # the validation curve when there is one
+        # the validation curve when there is one
+        watch = pair[-1]
         values = np.asarray(x.get_column(watch).to_numpy(), dtype=float)
         high = any(h in watch.lower() for h in HIGH)
         i = int(np.nanargmax(values) if high else np.nanargmin(values))
@@ -541,7 +556,8 @@ def _folds(a: ArrayLike, n: int, name: str) -> tuple[np.ndarray, np.ndarray | No
     if v.ndim == 1 or v.shape[1] == 1:
         return v.ravel(), None
     mean, std = np.full(n, np.nan), np.full(n, np.nan)
-    some = ~np.isnan(v).all(axis=1)             # an x where every fold failed is a gap in the line
+    # an x where every fold failed is a gap in the line
+    some = ~np.isnan(v).all(axis=1)
     mean[some], std[some] = np.nanmean(v[some], axis=1), np.nanstd(v[some], axis=1)
     return mean, std
 
@@ -553,11 +569,13 @@ def _cv(ax: Axes, x: ArrayLike, y: ArrayLike, z: ArrayLike | None, xlabel: str, 
         if scores is None:
             continue
         mean, std = _folds(scores, len(xs), name)
-        if std is None:                         # one fold: a line without a band
+        # one fold: a line without a band
+        if std is None:
             ax.plot(xs, mean, **{"label": name, **kw})
         else:
             band(ax, xs, pd.Series(mean, name=name), std, set(), **kw)
-            ax.collections[-1].set_label("_band")              # one legend entry per curve, not per band
+            # one legend entry per curve, not per band
+            ax.collections[-1].set_label("_band")
     ax.set_xlabel(label(x, xlabel))
     ax.set_ylabel("score")
     ax.legend()
@@ -603,11 +621,13 @@ def elbow(ax: Axes, x: ArrayLike, y: ArrayLike, z: ArrayLike | None, flags: set[
         i = knee(xs, ys)
         _best(ax, xs[i], f"knee at {label(x, 'k')} = {xs[i]:g}")
         lines.append(ax.lines[-1])
-    if len(lines) > 1:                          # one legend for both axes, on the one drawn last
+    # one legend for both axes, on the one drawn last
+    if len(lines) > 1:
         top.legend(lines, [h.get_label() for h in lines])
 
 
-GROUPS = 10                                     # embed: a numeric by= with up to this many values is groups
+# embed: a numeric by= with up to this many values is groups
+GROUPS = 10
 
 
 @kind("embed", flags=("ann", *COLOUR), needs_y=False, takes_by=True)
@@ -648,7 +668,8 @@ def embed(ax: Axes, x: ArrayLike, y: ArrayLike | None, z: ArrayLike | None, flag
         for name, m in zip(*_levels(groups), strict=True):
             m = np.asarray(m)
             pts = ax.scatter(xs[m], ys[m], **{"s": size, "label": name, **kw})
-            if "ann" in flags and m.any():     # the name where the group sits, readable over the points
+            # the name where the group sits, readable over the points
+            if "ann" in flags and m.any():
                 ax.text(np.median(xs[m]), np.median(ys[m]), name, ha="center", va="center", fontweight="bold",
                         color=pts.get_facecolor()[0], path_effects=[withStroke(linewidth=3, foreground=face)])
         if "ann" not in flags:

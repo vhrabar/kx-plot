@@ -51,7 +51,8 @@ def _features(data: Any, by: ArrayLike | str | None) -> tuple[np.ndarray, ArrayL
             raise ValueError("kx.embed needs numeric columns to project; this table has none")
         values = np.column_stack([np.asarray(s.cast(nw.Float64).to_numpy(), dtype=float) for s in cols])
         spread = values.std(axis=0)
-        values = (values - values.mean(axis=0)) / np.where(spread > 0, spread, 1)   # one unit per column
+        # one unit per column
+        values = (values - values.mean(axis=0)) / np.where(spread > 0, spread, 1)
     elif isinstance(by, str):
         raise TypeError(f"by={by!r} names a column, which needs a DataFrame: kx.embed(df, by={by!r})")
     elif isinstance(data, np.ndarray) and data.dtype != object and data.ndim == 2:

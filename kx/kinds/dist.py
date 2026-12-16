@@ -51,7 +51,8 @@ def _need(series: list[tuple[np.ndarray, str]], kind: str, distinct: int) -> Non
             raise ValueError(f"{kind} of {n!r} needs {what}")
 
 
-STATS = ("mean", "median", "ann")              # mark each series' mean / median; ann writes the value
+# mark each series' mean / median; ann writes the value
+STATS = ("mean", "median", "ann")
 
 
 def _check_stats(y: ArrayLike, z: ArrayLike | None, flags: set[str]) -> None:
@@ -91,7 +92,8 @@ def _hist(ax: Axes, series: list[tuple[np.ndarray, str]], edges: np.ndarray, fla
     if "stack" in flags:
         ax.hist(values, edges, **{"histtype": "barstacked", "label": names,
                                   "density": "norm" in flags, "cumulative": "cum" in flags, **kw})
-    else:                                       # overlaid cumulative fills hide each other: outlines instead
+    else:
+        # overlaid cumulative fills hide each other: outlines instead
         look = {"histtype": "step", "linewidth": 1.5} if "cum" in flags else {"alpha": 0.6}
         for v, n in zip(values, names, strict=True):
             ax.hist(v, edges, **{"label": n, "density": "norm" in flags, "cumulative": "cum" in flags, **look, **kw})
@@ -152,7 +154,8 @@ def ridge(ax: Axes, x: ArrayLike, y: ArrayLike | None, z: ArrayLike | None, flag
     scale = overlap / max(d.max() for d in curves)
     ink = plt.rcParams["text.color"]
     for i, ((v, n), d) in enumerate(zip(series, curves, strict=True)):
-        base = len(series) - 1 - i              # first series on top; lower ridges drawn in front
+        # first series on top; lower ridges drawn in front
+        base = len(series) - 1 - i
         top = base + d * scale
         ax.fill_between(grid, base, top, color=f"C{i}", alpha=0.7, linewidth=0, zorder=2 * i + 1)
         ax.plot(grid, top, **{"color": f"C{i}", "label": n, "zorder": 2 * i + 2, **kw})
@@ -200,7 +203,8 @@ def _per_group(ax: Axes, series: list[tuple[np.ndarray, str]], flags: set[str], 
             ax.annotate(text, (p + 0.3, np.median(v)), va="center", color=ink, fontsize="small")
 
 
-SIG_PAIRS = 6                                    # sig: brackets for every pair up to this many groups
+# sig: brackets for every pair up to this many groups
+SIG_PAIRS = 6
 STARS = ((0.001, "***"), (0.01, "**"), (0.05, "*"))
 
 
@@ -224,13 +228,15 @@ def _significance(ax: Axes, series: list[tuple[np.ndarray, str]], flags: set[str
     _, p_all = _stats.kruskal(*values)
     low, high = span or (min(v.min() for v in values), max(v.max() for v in values))
     step = 0.08 * ((high - low) or 1)
-    rows: list[list[tuple[int, int]]] = []      # brackets already placed on each level
+    # brackets already placed on each level
+    rows: list[list[tuple[int, int]]] = []
     if len(values) <= SIG_PAIRS:
         pairs = [(i, j) for i in range(len(values)) for j in range(i + 1, len(values))]
         adjusted = _stats.holm([_stats.mannwhitney(values[i], values[j])[1] for i, j in pairs])
         found = sorted(((j - i, i, j, p) for (i, j), p in zip(pairs, adjusted, strict=True) if p < 0.05))
         ink = plt.rcParams["text.color"]
-        for _, i, j, p in found:                # short spans first, each on the lowest level it fits
+        # short spans first, each on the lowest level it fits
+        for _, i, j, p in found:
             level = next((n for n, row in enumerate(rows) if all(j < a or b < i for a, b in row)), len(rows))
             if level == len(rows):
                 rows.append([])
@@ -240,7 +246,8 @@ def _significance(ax: Axes, series: list[tuple[np.ndarray, str]], flags: set[str
                     marker="")
             text = _p(p) if "ann" in flags else next(mark for limit, mark in STARS if p < limit)
             ax.text((i + j) / 2 + 1, y, text, ha="center", va="bottom", color=ink, fontsize="small")
-    ax.set_ylim(top=high + (len(rows) + 2) * step)    # room for the brackets and the note above them
+    # room for the brackets and the note above them
+    ax.set_ylim(top=high + (len(rows) + 2) * step)
     ax.text(0.02, 0.98, f"Kruskal-Wallis {_p(p_all)}", transform=ax.transAxes, ha="left", va="top",
             fontsize="small", color=plt.rcParams["text.color"])
 
@@ -254,13 +261,15 @@ def box(ax: Axes, x: ArrayLike, y: ArrayLike | None, z: ArrayLike | None, flags:
     kw: ax.boxplot, e.g. showfliers=False, widths=0.3."""
     series = _split(x, y, z, by)
     _need(series, "box", 1)
-    ink = plt.rcParams["text.color"]           # whiskers and medians in the theme's ink, not black on dark
+    # whiskers and medians in the theme's ink, not black on dark
+    ink = plt.rcParams["text.color"]
     line = {"color": ink}
     parts = ax.boxplot([v for v, _ in series], **{"patch_artist": True, "boxprops": {"edgecolor": ink},
                                                   "medianprops": line, "whiskerprops": line, "capprops": line,
                                                   "flierprops": {"markeredgecolor": ink}, **kw})
     for i, patch in enumerate(parts["boxes"]):
-        patch.set_facecolor((*mpl.colors.to_rgb(f"C{i}"), 0.7))      # alpha on the fill only, edge stays solid
+        # alpha on the fill only, edge stays solid
+        patch.set_facecolor((*mpl.colors.to_rgb(f"C{i}"), 0.7))
     _per_group(ax, series, flags, by)
     if "sig" in flags:
         _significance(ax, series, flags)
@@ -298,7 +307,8 @@ def strip(ax: Axes, x: ArrayLike, y: ArrayLike | None, z: ArrayLike | None, flag
     series = _split(x, y, z, by)
     _need(series, "strip", 1)
     jitter = kw.pop("jitter", 0.15)
-    rng = np.random.default_rng(0)              # the same data always gets the same picture
+    # the same data always gets the same picture
+    rng = np.random.default_rng(0)
     size = 0.5 * plt.rcParams["lines.markersize"] ** 2
     for i, (v, n) in enumerate(series):
         ax.scatter(i + 1 + rng.uniform(-jitter, jitter, len(v)), v,
@@ -361,7 +371,8 @@ def qq(ax: Axes, x: ArrayLike, y: ArrayLike | None, z: ArrayLike | None, flags: 
         ax.plot(ends, q1 + slope * (ends - z1), color=f"C{i}", linestyle="--", linewidth=1.2)
     lo, hi = min(v.min() for v, _ in series), max(v.max() for v, _ in series)
     pad = 0.05 * (hi - lo)
-    ax.set_ylim(lo - pad, hi + pad)             # fit the points; a steep reference line runs off the edge
+    # fit the points; a steep reference line runs off the edge
+    ax.set_ylim(lo - pad, hi + pad)
     ax.set_xlabel("normal quantiles")
     ax.set_ylabel("sample quantiles")
     if by is not None:

@@ -26,8 +26,10 @@ from ._util import categories, label, split
 from .kinds.basic import _levels
 from .typing import Column, DataFrame
 
-OUTSIDE = {"loc": "center left", "bbox_to_anchor": (1, 0.5)}       # legend right of the axes
-WRAP = 12                                                           # wrap: characters per tick label line
+# legend right of the axes
+OUTSIDE = {"loc": "center left", "bbox_to_anchor": (1, 0.5)}
+# wrap: characters per tick label line
+WRAP = 12
 
 
 def plot(*data: DataFrame | Column | str, spec: str | Spec | None = None, title: str | None = None,
@@ -87,14 +89,16 @@ def plot(*data: DataFrame | Column | str, spec: str | Spec | None = None, title:
         for a in axs:
             _common(a, name, kind.value_axis, flags)
         if title and kind.panels and alone:
-            fig.suptitle(title)                 # the panels fill the figure: one title over them all
+            # the panels fill the figure: one title over them all
+            fig.suptitle(title)
         elif title and kind.panels:
             # over the first panel in the top row, which need not come first: joint returns its scatter first
             _title_over(min(axs, key=lambda a: a.get_subplotspec().rowspan.start), title)
         elif title:
             axs[0].set_title(title)
         if "tight" in flags and not isinstance(fig.get_layout_engine(), ConstrainedLayoutEngine):
-            fig.tight_layout()                  # a constrained figure (kx.grid) is laid out already
+            # a constrained figure (kx.grid) is laid out already
+            fig.tight_layout()
     return axs if kind.panels else ax
 
 
@@ -142,9 +146,11 @@ def _arrays(data: tuple, spec: str | Spec | None, by: ArrayLike | str | None,
     last = data[-1] if data else None
     if isinstance(last, Spec) or (isinstance(last, str) and (df is None or last not in df.columns
                                                              or (spec is None and _table_spec(last)))):
-        if spec is not None:                    # a trailing string that is not a column is the spec
+        # a trailing string that is not a column is the spec
+        if spec is not None:
             raise TypeError(f"spec given twice ({data[-1]!r} and spec={spec!r})")
-        if df is not None and isinstance(last, str):    # not a spec either, but close to a column: a typo
+        # not a spec either, but close to a column: a typo
+        if df is not None and isinstance(last, str):
             try:
                 parse(data[-1])
             except ValueError:
@@ -154,11 +160,14 @@ def _arrays(data: tuple, spec: str | Spec | None, by: ArrayLike | str | None,
         spec = data.pop()
     table = KINDS[parse(spec or "line").kind].takes_table
     if table and df is None and len(data) == 1 and _history(data[0]) is not None:
-        df, data = wrap(pd.DataFrame(_history(data[0]))), []   # a dict or a Keras History: kx.plot(model.fit(), 'loss')
+        # a dict or a Keras History: kx.plot(model.fit(), 'loss')
+        df, data = wrap(pd.DataFrame(_history(data[0]))), []
     elif table and df is None and len(data) == 1 and not isinstance(data[0], nw.Series) and np.ndim(data[0]) == 2:
-        df, data = wrap(pd.DataFrame(data[0])), []    # a 2-D array is a table with 0..n labels
+        # a 2-D array is a table with 0..n labels
+        df, data = wrap(pd.DataFrame(data[0])), []
     if df is not None:
-        if not data and table:                  # by= and facet= name columns: taken out of the table
+        # by= and facet= name columns: taken out of the table
+        if not data and table:
             named = [c for c in (by, facet) if isinstance(c, str)]
             by = _column(df, by) if isinstance(by, str) else by
             facet = _column(df, facet) if isinstance(facet, str) else facet
@@ -231,21 +240,27 @@ def _common(ax: Axes, name: str, value_axis: str, flags: set[str]) -> None:
         elif value_axis == "x" and plt.rcParams["axes.grid.axis"] == "y":
             ax.grid(False, axis="y")
             ax.grid(True, axis="x")
-    if flags & {"leg", "legout"} and ax.get_legend_handles_labels()[0]:   # nothing labelled (scatter z): none
+    # no legend where nothing is labelled (scatter with a numeric z)
+    if flags & {"leg", "legout"} and ax.get_legend_handles_labels()[0]:
         old = ax.get_legend()
-        outside = "legout" in flags or (name == "area" and "norm" in flags)  # a 100% stack has no free corner
-        if old is None or outside:              # moving a kind's own legend keeps its title
+        # a 100% stack has no free corner
+        outside = "legout" in flags or (name == "area" and "norm" in flags)
+        # moving a kind's own legend keeps its title
+        if old is None or outside:
             ax.legend(title=old.get_title().get_text() if old else None, **(OUTSIDE if outside else {}))
     if flags & {"logx", "logxy"}: ax.set_xscale("log")
     if flags & {"logy", "logxy"}: ax.set_yscale("log")
     if "symlogy" in flags:        ax.set_yscale("symlog")
-    if "zero" in flags:                         # stretch the value axis to include 0
+    # stretch the value axis to include 0
+    if "zero" in flags:
         lo, hi = values.get_view_interval()
         (ax.set_xlim if value_axis == "x" else ax.set_ylim)(min(lo, 0), max(hi, 0))
     if "eq" in flags:    ax.set_aspect("equal")
     if "pct" in flags and not isinstance(values.get_major_formatter(), mpl.ticker.PercentFormatter):
-        values.set_major_formatter(mpl.ticker.PercentFormatter(1))  # 0.25 -> 25%; area-norm is already %
-    if "si" in flags:    values.set_major_formatter(mpl.ticker.EngFormatter(sep=""))   # 1500 -> 1.5k
+        # 0.25 -> 25%; area-norm is already %
+        values.set_major_formatter(mpl.ticker.PercentFormatter(1))
+    # 1500 -> 1.5k
+    if "si" in flags:    values.set_major_formatter(mpl.ticker.EngFormatter(sep=""))
     if "date" in flags:
         loc = mdates.AutoDateLocator()
         ax.xaxis.set_major_locator(loc)
@@ -253,7 +268,8 @@ def _common(ax: Axes, name: str, value_axis: str, flags: set[str]) -> None:
     if "wrap" in flags:
         for axis in (ax.xaxis, ax.yaxis):
             _wrap(axis)
-    if "rot" in flags:                          # rotation stays for ticks matplotlib adds later
+    # rotation stays for ticks matplotlib adds later
+    if "rot" in flags:
         ax.tick_params(axis="x", labelrotation=45)
         plt.setp(ax.get_xticklabels(), ha="right", rotation_mode="anchor")
 
@@ -263,9 +279,11 @@ def _wrap(axis: mpl.axis.Axis) -> None:
     def fill(text: str) -> str:
         return textwrap.fill(text, WRAP, break_long_words=False)
     old = axis.get_major_formatter()
-    if isinstance(old, StrCategoryFormatter):               # text plotted directly: matplotlib's categories
+    # text plotted directly: matplotlib's categories
+    if isinstance(old, StrCategoryFormatter):
         axis.set_major_formatter(mpl.ticker.FuncFormatter(lambda v, pos: fill(old(v, pos))))
-    elif isinstance(axis.get_major_locator(), mpl.ticker.FixedLocator):    # set_xticks(ticks, labels): stay fixed
+    elif isinstance(axis.get_major_locator(), mpl.ticker.FixedLocator):
+        # set_xticks(ticks, labels): stay fixed
         axis.set_ticks(axis.get_majorticklocs(), [fill(t.get_text()) for t in axis.get_majorticklabels()])
 
 
@@ -314,11 +332,13 @@ def _share(axs: list[Axes], which: str) -> None:
     """One range for an axis across the panels and the panels linked, when they all show the same thing."""
     axes = [getattr(a, f"{which}axis") for a in axs]
     if len({_axis_key(axis) for axis in axes}) > 1:
-        return                                  # different categories: sharing would mislabel them
+        # different categories: sharing would mislabel them
+        return
     get, put = f"get_{which}lim", f"set_{which}lim"
     limits = [getattr(a, get)() for a in axs]
     lo, hi = min(min(lim) for lim in limits), max(max(lim) for lim in limits)
-    flipped = limits[0][0] > limits[0][1]       # barh and images run top to bottom
+    # barh and images run top to bottom
+    flipped = limits[0][0] > limits[0][1]
     for a in axs:
         getattr(a, put)((hi, lo) if flipped else (lo, hi))
         if a is not axs[0]:
@@ -365,11 +385,13 @@ def _facet(ax: Axes, kind: Any, x: Any, y: Any, z: Any, by: Any, facet: Any, fla
     cols = len(groups) if len(groups) <= 4 else 3
     rows = -(-len(groups) // cols)
     fig = ax.figure
-    if alone:                                   # a figure of its own: each panel the size of a single plot
+    # a figure of its own: each panel the size of a single plot
+    if alone:
         w, h = plt.rcParams["figure.figsize"]
         fig.set_size_inches(cols * w, rows * h)
         if not isinstance(fig.get_layout_engine(), ConstrainedLayoutEngine):
-            fig.set_layout_engine("constrained")    # room for the titles and one colorbar for all
+            # room for the titles and one colorbar for all
+            fig.set_layout_engine("constrained")
     axs = list(split(ax, rows, cols, projection=kind.projection))
     for a in axs[len(groups):]:
         a.remove()

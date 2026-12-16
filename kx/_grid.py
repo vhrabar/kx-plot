@@ -18,7 +18,8 @@ def grid(n: int, cols: int = 3, **kw: Any) -> np.ndarray:
     cols = min(cols, n)
     rows = math.ceil(n / cols)
     w, h = plt.rcParams["figure.figsize"]
-    kw = {"figsize": (cols * w, rows * h), "layout": "constrained", **kw}   # constrained: room for colorbars
+    # constrained: room for colorbars
+    kw = {"figsize": (cols * w, rows * h), "layout": "constrained", **kw}
     fig, axs = plt.subplots(rows, cols, squeeze=False, **kw)
     for ax in axs.flat[n:]:
         fig.delaxes(ax)

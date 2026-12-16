@@ -18,7 +18,8 @@ from ._spec import parse
 from ._theme import style_path
 from .typing import Column, DataFrame
 
-LABELS = 10                                     # a numeric y with more distinct values than this is a regression
+# a numeric y with more distinct values than this is a regression
+LABELS = 10
 
 
 def evaluate(y_true: Column, *scores: Column | DataFrame, spec: str = "", pos: Any = None, **kw: Any) -> np.ndarray:
@@ -77,7 +78,8 @@ def _multiclass(y: ArrayLike, scores: list) -> list[tuple[str, tuple, str]]:
     score = scores[0]
     found = classes(y)
     cols = list(score.columns) if isinstance(score, (pd.DataFrame, nw.DataFrame)) else None
-    names = cols if cols is not None and set(cols) <= set(found) else found   # as _scored pairs columns
+    # as _scored pairs columns
+    names = cols if cols is not None and set(cols) <= set(found) else found
     pred = np.asarray(names, dtype=object)[np.asarray(score, dtype=float).argmax(axis=1)]
     return [("ROC, one-vs-rest", (y, score), "roc"), ("confusion matrix", (y, pred), "cm-norm-ann"),
             ("score of the true class", (y, score), "proba")]

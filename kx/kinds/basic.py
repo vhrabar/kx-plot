@@ -18,7 +18,8 @@ from .._spec import kind
 from .._stats import bootstrap
 from .._util import COLOUR, categories, colorbar, diagonal, endlabels, ink, label, name_ticks, norm
 
-LINES = ("date", "mk", "endlab")                # flags of the kinds that draw lines against x
+# flags of the kinds that draw lines against x
+LINES = ("date", "mk", "endlab")
 
 
 def _mk(flags: set[str]) -> dict[str, str]:
@@ -51,7 +52,8 @@ def _mean_ci(x: ArrayLike, v: ArrayLike, n_boot: int, seed: int) -> tuple[Any, n
     xs = np.asarray(s.to_numpy())
     missing = np.asarray(pd.isna(xs), dtype=bool)
     present = xs[~missing]
-    if isinstance(s.dtype, nw.Enum) or s.dtype == nw.Categorical:    # the categories there are, in their order
+    # the categories there are, in their order
+    if isinstance(s.dtype, nw.Enum) or s.dtype == nw.Categorical:
         seen = set(present.tolist())
         keys = np.array([c for c in categories(s) if c in seen], dtype=object)
     elif s.dtype.is_numeric() or s.dtype in (nw.Boolean, nw.Date, nw.Datetime, nw.Duration):
@@ -212,7 +214,8 @@ def scatter(ax: Axes, x: ArrayLike, y: ArrayLike, z: ArrayLike | None, flags: se
             m = zs == c
             pts = ax.scatter(xs[m], ys[m], **{"s": size, "label": str(c), **kw})
             if "fit" in flags and (text := _fit(ax, xs[m], ys[m], color=pts.get_facecolor()[0])):
-                pts.set_label(f"{c} ({text})")  # one legend entry per group; under 2 x values, no line
+                # one legend entry per group; under 2 x values, no line
+                pts.set_label(f"{c} ({text})")
         ax.legend(title=label(z, "z"))
     if "diag" in flags:
         diagonal(ax, x, y, flags)
@@ -237,7 +240,8 @@ def bar(ax: Axes, x: ArrayLike, y: ArrayLike, z: ArrayLike | None, flags: set[st
     for n, a in named:
         v = np.asarray(a, dtype=float).ravel()
         with warnings.catch_warnings():
-            warnings.simplefilter("ignore", RuntimeWarning)  # a category whose values are all NaN: no bar
+            # a category whose values are all NaN: no bar
+            warnings.simplefilter("ignore", RuntimeWarning)
             mean = np.array([np.nanmean(v[m]) for m in masks])
         lo, hi = np.array([bootstrap(v[m], n_boot, seed) for m in masks]).T
         series.append((n, mean))
@@ -262,14 +266,17 @@ def _bars(ax: Axes, cats: np.ndarray, series: list[tuple[str, np.ndarray]], flag
         if errs is not None:
             kw = {"xerr" if horizontal else "yerr": errs[i], "capsize": 3,
                   "error_kw": {"ecolor": plt.rcParams["text.color"], "elinewidth": 1}, **kw}
-        if stack:                               # each series starts where the last ended: the end is the total
+        # each series starts where the last ended: the end is the total
+        if stack:
             draw(idx, v, w, bottom, **{"label": name, **kw})
             bottom = v if bottom is None else bottom + v
-        else:                                   # side by side, together filling w
+        else:
+            # side by side, together filling w
             draw(idx + (i + 0.5 - len(series) / 2) * w / len(series), v, w / len(series), **{"label": name, **kw})
         if errs is not None:
             kw = {k: a for k, a in kw.items() if k not in ("xerr", "yerr")}
-    if "ann" in flags:                          # stacked segments: value inside; otherwise past the end
+    # stacked segments: value inside; otherwise past the end
+    if "ann" in flags:
         for c in ax.containers:
             if isinstance(c, BarContainer):
                 ax.bar_label(c, fmt=fmt, label_type="center" if stack else "edge", padding=0 if stack else 2)
@@ -311,7 +318,8 @@ def count(ax: Axes, x: ArrayLike, y: None, z: None, flags: set[str], by: ArrayLi
     kw: ax.bar; width= is the space a category's bars fill, 0.8 by default."""
     cats, xs = _levels(x)
     groups, gs = _levels(by) if by is not None else (["count"], [np.ones(np.size(x), dtype=bool)])
-    counts = np.array([[np.sum(xm & gm) for xm in xs] for gm in gs], dtype=float)    # groups x categories
+    # groups x categories
+    counts = np.array([[np.sum(xm & gm) for xm in xs] for gm in gs], dtype=float)
     if "norm" in flags:
         with np.errstate(invalid="ignore", divide="ignore"):
             counts = counts / (counts.sum(axis=0) if by is not None and "stack" in flags
@@ -321,7 +329,8 @@ def count(ax: Axes, x: ArrayLike, y: None, z: None, flags: set[str], by: ArrayLi
           fmt="{:.0%}" if "norm" in flags else "{:g}", **kw)
     ax.set_xlabel(label(x, ""))
     ax.set_ylabel("share" if "norm" in flags else "count")
-    if by is not None:                          # a 100% stack has no free corner: legend outside, as area-norm
+    # a 100% stack has no free corner: legend outside, as area-norm
+    if by is not None:
         full = "norm" in flags and "stack" in flags
         ax.legend(title=label(by, "by"), **({"loc": "center left", "bbox_to_anchor": (1, 0.5)} if full else {}))
 
@@ -330,7 +339,8 @@ def count(ax: Axes, x: ArrayLike, y: None, z: None, flags: set[str], by: ArrayLi
 def barh(ax: Axes, x: ArrayLike, y: ArrayLike, z: ArrayLike | None, flags: set[str], **kw: Any) -> None:
     """Like bar, lying down: categories (x) top to bottom, bar lengths along the x axis; ci as for bar."""
     bar(ax, x, y, z, flags, _horizontal=True, **kw)
-    ax.invert_yaxis()                           # first category on top, read like a table
+    # first category on top, read like a table
+    ax.invert_yaxis()
 
 
 def _check_lollipop(y: ArrayLike, z: ArrayLike | None, flags: set[str]) -> None:
@@ -400,7 +410,8 @@ def _shares(x: ArrayLike, y: ArrayLike | None, flags: set[str], top: int) -> tup
     if not sizes.sum() > 0:
         raise ValueError("shares need a positive total to split")
     order = np.argsort(-sizes, kind="stable")
-    if len(sizes) > top:                        # keep the top - 1 largest, in their order, and fold the rest
+    # keep the top - 1 largest, in their order, and fold the rest
+    if len(sizes) > top:
         keep = np.sort(order[:top - 1]) if "sort" not in flags else order[:top - 1]
         rest = sizes.sum() - sizes[keep].sum()
         return [cats[i] for i in keep] + ["other"], np.r_[sizes[keep], rest], True
@@ -415,15 +426,18 @@ def _pie(ax: Axes, x: ArrayLike, y: ArrayLike | None, flags: set[str], hole: flo
     colors = [c["color"] for c, _ in zip(plt.rcParams["axes.prop_cycle"], cats, strict=False)]
     colors = (colors * (len(cats) // len(colors) + 1))[:len(cats)]
     if folded:
-        colors[-1] = "0.6"                      # the folded rest in neutral grey, not a category colour
-    named = flags & {"leg", "legout"}           # a legend names the slices, so their labels go
+        # the folded rest in neutral grey, not a category colour
+        colors[-1] = "0.6"
+    # a legend names the slices, so their labels go
+    named = flags & {"leg", "legout"}
     face = plt.rcParams["axes.facecolor"]
     wedges, *_ = ax.pie(sizes, **{"labels": None if named else cats, "colors": colors, "startangle": 90,
                                   "counterclock": False,
                                   "wedgeprops": {"width": 1 - hole, "edgecolor": face, "linewidth": 1}, **kw})
     for w, c in zip(wedges, cats, strict=True):
         w.set_label(c)
-    if "ann" in flags:                          # the share in each slice, black or white for its colour
+    # the share in each slice, black or white for its colour
+    if "ann" in flags:
         for w, s in zip(wedges, sizes, strict=True):
             angle = np.deg2rad((w.theta1 + w.theta2) / 2)
             r = 1 - (1 - hole) / 2 if hole else 0.62
@@ -431,7 +445,8 @@ def _pie(ax: Axes, x: ArrayLike, y: ArrayLike | None, flags: set[str], hole: flo
                     color=ink(w.get_facecolor()), path_effects=[])
     if hole:
         ax.text(0, 0, f"{sizes.sum():g}", ha="center", va="center", fontsize="x-large")
-    if named:                                   # the pie fills the axes: its legend goes beside it
+    # the pie fills the axes: its legend goes beside it
+    if named:
         _legend_right(ax, label(x, "") or None)
 
 
@@ -497,14 +512,16 @@ def _percent(share: float) -> str:
     return ">99%" if 0.995 <= share < 1 else f"{share:.0%}"
 
 
-MAX_PROFILES = 10                               # more polygons than this on one radar is a scribble
+# more polygons than this on one radar is a scribble
+MAX_PROFILES = 10
 
 
 def _numeric(frame: Any, name: str, least: int) -> tuple[list[str], np.ndarray, list[Any]]:
     """The table's column names, its values as floats (rows x columns, NaN for gaps) and its row labels (a pandas
     index, else 0..n-1), the columns checked to be numbers (or bools), at least `least` of them."""
     df = wrap(frame)
-    cols = [df.get_column(c) for c in df.columns]      # get_column: a 2-D array's columns are named 0, 1, ...
+    # get_column: a 2-D array's columns are named 0, 1, ...
+    cols = [df.get_column(c) for c in df.columns]
     text = [str(s.name) for s in cols if not (s.dtype.is_numeric() or s.dtype == nw.Boolean)]
     if text:
         raise ValueError(f"kind {name!r} draws numbers; columns {text} are not. Pass the numeric columns only, "
@@ -521,7 +538,8 @@ def _range(values: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     if not len(values):
         return np.full(values.shape[1], np.nan), np.full(values.shape[1], np.nan)
     with warnings.catch_warnings():
-        warnings.simplefilter("ignore", RuntimeWarning)      # an all-NaN column: NaN, as pandas gives
+        # an all-NaN column: NaN, as pandas gives
+        warnings.simplefilter("ignore", RuntimeWarning)
         return np.nanmin(values, axis=0), np.nanmax(values, axis=0)
 
 
@@ -544,7 +562,8 @@ def radar(ax: Axes, x: Any, y: None, z: None, flags: set[str], by: ArrayLike | N
     if by is not None:
         rows, masks = _levels(by)
         with warnings.catch_warnings():
-            warnings.simplefilter("ignore", RuntimeWarning)  # a group with a column all NaN: NaN, as pandas
+            # a group with a column all NaN: NaN, as pandas
+            warnings.simplefilter("ignore", RuntimeWarning)
             frame = np.array([np.nanmean(frame[np.asarray(m)], axis=0) for m in masks]).reshape(-1, len(names))
     if len(frame) > MAX_PROFILES:
         raise ValueError(f"kind 'radar' draws one polygon per row: {len(frame)} rows are too many to read. "
@@ -552,22 +571,28 @@ def radar(ax: Axes, x: Any, y: None, z: None, flags: set[str], by: ArrayLike | N
     angles = np.linspace(0, 2 * np.pi, len(names), endpoint=False)
     values, lo, hi = (frame, *_range(frame)) if "raw" in flags else _scaled(frame)
     for name, row in zip(rows, values, strict=True):
-        v = np.r_[row, row[0]]                                  # closed: back to the first corner
+        # closed: back to the first corner
+        v = np.r_[row, row[0]]
         ln, = ax.plot(np.r_[angles, 0], v, **{"label": str(name), **kw})
         ax.fill(np.r_[angles, 0], v, color=ln.get_color(), alpha=0.15)
-    ax.set_theta_offset(np.pi / 2)              # the first column at 12 o'clock, then clockwise
+    # the first column at 12 o'clock, then clockwise
+    ax.set_theta_offset(np.pi / 2)
     ax.set_theta_direction(-1)
     ax.set_xticks(angles, names if "raw" in flags else [f"{n}\n{a:.3g} to {b:.3g}" for n, a, b in zip(names, lo, hi,
                                                                                                 strict=True)])
     ax.tick_params(axis="x", pad=8)
-    for a, text in zip(angles, ax.get_xticklabels(), strict=True):   # names grow away from the ring
-        side = np.sin(a)                        # clockwise from 12 o'clock: > 0 is the right half
+    # names grow away from the ring
+    for a, text in zip(angles, ax.get_xticklabels(), strict=True):
+        # clockwise from 12 o'clock: > 0 is the right half
+        side = np.sin(a)
         text.set_horizontalalignment("left" if side > 0.1 else "right" if side < -0.1 else "center")
-    if "raw" not in flags:                      # rings at quarters of each column's range: no single scale
+    # rings at quarters of each column's range: no single scale
+    if "raw" not in flags:
         ax.set_ylim(0, 1)
         ax.set_yticks([0.25, 0.5, 0.75, 1], [])
     if len(frame) > 1:
-        _legend_right(ax, label(by, "") if by is not None else None, gap=0.3)   # past the right-hand names
+        # past the right-hand names
+        _legend_right(ax, label(by, "") if by is not None else None, gap=0.3)
 
 
 @kind("parallel", flags=("mean",), table=True, takes_by=True)
@@ -588,7 +613,8 @@ def parallel(ax: Axes, x: Any, y: None, z: None, flags: set[str], by: ArrayLike 
         lines = LineCollection([np.c_[cols, r] for r in rows],
                                                **{"color": color, "alpha": alpha, "linewidth": 1, **kw})
         ax.add_collection(lines)
-        if g is not None:                       # a legend handle at full colour, not the faded lines
+        # a legend handle at full colour, not the faded lines
+        if g is not None:
             ax.plot([], [], color=color, label=g)
         if "mean" in flags and len(rows):
             ax.plot(cols, np.nanmean(rows, axis=0), color=color, linewidth=3, zorder=3,
@@ -603,6 +629,7 @@ def parallel(ax: Axes, x: Any, y: None, z: None, flags: set[str], by: ArrayLike 
     ax.set_ylim(-0.1, 1.1)
     ax.set_yticks([])
     ax.spines[:].set_visible(False)
-    ax.tick_params(axis="x", length=0, pad=14)  # room for the min under each axis
+    # room for the min under each axis
+    ax.tick_params(axis="x", length=0, pad=14)
     if by is not None:
         _legend_right(ax, label(by, "by"))
