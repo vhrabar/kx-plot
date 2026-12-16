@@ -220,7 +220,7 @@ def scatter(ax: Axes, x: ArrayLike, y: ArrayLike, z: ArrayLike | None, flags: se
 
 @kind("bar", flags=("stack", "sort", "ann", "ci"))
 def bar(ax: Axes, x: ArrayLike, y: ArrayLike, z: ArrayLike | None, flags: set[str],
-        horizontal: bool = False, n_boot: int | None = None, seed: int | None = None, **kw: Any) -> None:
+        _horizontal: bool = False, n_boot: int | None = None, seed: int | None = None, **kw: Any) -> None:
     """y and z grouped per category, x = category labels; stack = z on top of y.
     sort = largest first (by y, or by the total with stack), ann = the value on each bar.
     ci = one bar per category at the mean of its rows, with a bootstrap 95% interval as an error bar
@@ -230,7 +230,7 @@ def bar(ax: Axes, x: ArrayLike, y: ArrayLike, z: ArrayLike | None, flags: set[st
     named = [(label(a, n), a) for a, n in ((y, "y"), (z, "z")) if a is not None]
     if "ci" not in flags:
         series = [(n, np.asarray(a, dtype=float)) for n, a in named]
-        _bars(ax, np.asarray(x, dtype=object), series, flags, horizontal, **kw)
+        _bars(ax, np.asarray(x, dtype=object), series, flags, _horizontal, **kw)
         return
     cats, masks = _levels(x)
     series, errs = [], []
@@ -242,7 +242,7 @@ def bar(ax: Axes, x: ArrayLike, y: ArrayLike, z: ArrayLike | None, flags: set[st
         lo, hi = np.array([bootstrap(v[m], n_boot, seed) for m in masks]).T
         series.append((n, mean))
         errs.append(np.array([mean - lo, hi - mean]))
-    _bars(ax, np.array(cats, dtype=object), series, flags, horizontal, errs=errs, **kw)
+    _bars(ax, np.array(cats, dtype=object), series, flags, _horizontal, errs=errs, **kw)
 
 
 def _bars(ax: Axes, cats: np.ndarray, series: list[tuple[str, np.ndarray]], flags: set[str], horizontal: bool,
@@ -329,7 +329,7 @@ def count(ax: Axes, x: ArrayLike, y: None, z: None, flags: set[str], by: ArrayLi
 @kind("barh", flags=("stack", "sort", "ann", "ci"), value_axis="x")
 def barh(ax: Axes, x: ArrayLike, y: ArrayLike, z: ArrayLike | None, flags: set[str], **kw: Any) -> None:
     """Like bar, lying down: categories (x) top to bottom, bar lengths along the x axis; ci as for bar."""
-    bar(ax, x, y, z, flags, horizontal=True, **kw)
+    bar(ax, x, y, z, flags, _horizontal=True, **kw)
     ax.invert_yaxis()                           # first category on top, read like a table
 
 

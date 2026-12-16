@@ -306,20 +306,21 @@ def strip(ax: Axes, x: ArrayLike, y: ArrayLike | None, z: ArrayLike | None, flag
     _per_group(ax, series, flags, by)
 
 
-@kind("errbar", flags=("ann", "sig", "sd"), needs_y=False, takes_by=True, check=_check_sig)
+@kind("errbar", flags=("ann", "sig", "std"), needs_y=False, takes_by=True, check=_check_sig)
 def errbar(ax: Axes, x: ArrayLike, y: ArrayLike | None, z: ArrayLike | None, flags: set[str],
            by: ArrayLike | None = None, n_boot: int | None = None, seed: int | None = None, **kw: Any) -> None:
     """The mean of x, y, z (or of each by= group) as a dot, with its bootstrap 95% interval as a line with caps
-    (n_boot= resamples, 1000; seed=, 0). sd = mean ± one standard deviation instead, no bootstrap.
+    (n_boot= resamples, 1000; seed=, 0). std = mean ± one standard deviation instead, no bootstrap.
     ann = the mean beside each dot, sig = Kruskal-Wallis p and pairwise stars as for box. kw: ax.errorbar."""
-    if "sd" in flags and (n_boot is not None or seed is not None):
-        raise ValueError("n_boot= and seed= set the bootstrap, which sd does not use")
+    if "std" in flags and (n_boot is not None or seed is not None):
+        raise ValueError("n_boot= and seed= set the bootstrap, which std does not use")
     series = _split(x, y, z, by)
     _need(series, "errbar", 1)
     means = np.array([v.mean() for v, _ in series])
-    if "sd" in flags:                           # one value has no spread: a dot without a line
-        sd = np.array([v.std(ddof=1) if len(v) > 1 else 0.0 for v, _ in series])
-        lo, hi = means - sd, means + sd
+    # one value has no spread: a dot without a line
+    if "std" in flags:
+        std = np.array([v.std(ddof=1) if len(v) > 1 else 0.0 for v, _ in series])
+        lo, hi = means - std, means + std
     else:
         lo, hi = np.array([_stats.bootstrap(v, 1000 if n_boot is None else n_boot, seed or 0)
                            for v, _ in series]).T
@@ -332,7 +333,7 @@ def errbar(ax: Axes, x: ArrayLike, y: ArrayLike | None, z: ArrayLike | None, fla
                         color=plt.rcParams["text.color"], fontsize="small")
     _per_group(ax, series, set(), by)
     ax.set_xlim(0.5, len(series) + 0.5)
-    what = "mean ± sd" if "sd" in flags else "mean ± 95% CI"
+    what = "mean ± std" if "std" in flags else "mean ± 95% CI"
     ax.set_ylabel(f"{label(x, 'x')}, {what}" if by is not None else what)
     if "sig" in flags:
         _significance(ax, series, flags, (float(lo.min()), float(hi.max())))

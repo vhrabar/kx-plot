@@ -1,16 +1,19 @@
 """Spec grammar (kind-theme-flag-flag-...) and the registry of kinds."""
 import difflib
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from typing import Any, Literal, NamedTuple
 
-from ._theme import styles
+from . import _theme
+from ._deprecate import warn
 
 COMMON_FLAGS = {"grid", "leg", "legout", "tight", "rot", "wrap",           # handled by kx.plot for every kind
                 "logx", "logy", "logxy", "symlogy", "zero", "eq", "pct", "si", "facet"}
 EXCLUSIVE = ({"logy", "logxy", "symlogy"}, {"logx", "logxy"}, {"zero", "logy"}, {"zero", "logxy"},
              {"pct", "si"}, {"sym", "logc"}, {"corr", "logc"},
              {"ci", "stack"}, {"endlab", "leg"}, {"endlab", "legout"})     # pairs that ask for opposite things
+
+ALIASES = {"sd": "std"}
 
 
 @dataclass(frozen=True)
@@ -68,7 +71,7 @@ class Spec(NamedTuple):
 
 class Problem(NamedTuple):
     """One thing wrong with a spec; spec[start:end] is the token it is about."""
-    code: Literal["unknown", "empty", "two-kinds", "two-themes", "wrong-kind", "exclusive"]
+    code: Literal["unknown", "empty", "two-kinds", "two-themes", "wrong-kind", "exclusive", "deprecated"]
     token: str
     start: int
     end: int
@@ -101,16 +104,16 @@ def _unknown(bad: list[tuple[str, tuple[str, ...]]]) -> str:
 
 def problems(spec: str) -> list[Problem]:
     """Everything wrong with a spec, in the order parse checks: unknown tokens, kinds, themes, flags of another
-    kind, flags that do not go together. An empty list means parse reads it."""
+    kind, flags that do not go together. Last come the renamed tokens ('deprecated'), which parse still reads."""
     toks, at = [], 0
     for t in spec.split("-"):
         toks.append((t, at, at + len(t)))
         at += len(t) + 1
-    themes, flags = set(styles()), all_flags()
+    themes, flags = set(_theme.themes()), all_flags()
     valid = KINDS.keys() | flags | themes
     out = []
     for tok in toks:
-        if tok[0] not in valid:
+        if tok[0] not in valid and tok[0] not in ALIASES:
             close = tuple(difflib.get_close_matches(tok[0], valid, n=2))
             out.append(Problem("unknown" if tok[0] else "empty", *tok, _unknown([(tok[0], close)]), close))
     kinds = [tok for tok in toks if tok[0] in KINDS]
@@ -121,24 +124,41 @@ def problems(spec: str) -> list[Problem]:
     if kinds or not any(p.code == "unknown" for p in out):
         names = [t for t, *_ in kinds] or ["line"]
         wrong = flags - COMMON_FLAGS.union(*(KINDS[n].flags for n in names))
-        for tok in sorted(tok for tok in toks if tok[0] in wrong):
-            owners = sorted(k.name for k in KINDS.values() if tok[0] in k.flags)
+        for tok in sorted(tok for tok in toks if _current(tok[0]) in wrong):
+            owners = sorted(k.name for k in KINDS.values() if _current(tok[0]) in k.flags)
             out.append(Problem("wrong-kind", *tok, f"flag {tok[0]!r} only works with kind {owners}, not {names[0]!r}"))
-    first = {tok[0]: tok for tok in reversed(toks)}
+    first = {_current(tok[0]): tok for tok in reversed(toks)}
     for group in EXCLUSIVE:
         both = sorted(group & first.keys())
         message = f"flags {both} do not go together; pick one"
         out += [Problem("exclusive", *tok, message) for tok in sorted((first[t] for t in both), key=lambda t: t[1])[1:]]
+    for tok in toks:
+        if new := ALIASES.get(tok[0]):
+            out.append(Problem("deprecated", *tok, f"{tok[0]!r} is now {new!r}; the old name stops working in kx 2.0",
+                               (new,)))
     return out
+
+
+def _current(token: str) -> str:
+    """The token, or its new name if it was renamed."""
+    return ALIASES.get(token, token)
+
+
+def _renew(tokens: Iterable[str]) -> set[str]:
+    """The tokens under their current names, with a warning for each old one."""
+    for t in tokens:
+        if t in ALIASES:
+            warn(repr(t), repr(ALIASES[t]))
+    return {_current(t) for t in tokens}
 
 
 def parse(spec: str | Spec) -> Spec:
     """Split 'kind-theme-flag-...' into Spec(kind, theme, flags). Strict: no guessing, but hints. A spec it cannot
     read raises kx.SpecError, a ValueError that says which tokens are wrong."""
     if isinstance(spec, Spec):
-        return spec
-    if found := problems(spec):
+        return spec._replace(flags=frozenset(_renew(spec.flags))) if ALIASES.keys() & spec.flags else spec
+    if found := [p for p in problems(spec) if p.code != "deprecated"]:
         raise SpecError(spec, found)
-    toks, themes = set(spec.split("-")), set(styles())
+    toks, themes = _renew(spec.split("-")), set(_theme.themes())
     kind = next(iter(toks & KINDS.keys()), "line")
     return Spec(kind, next(iter(toks & themes), None), frozenset(toks & all_flags()))

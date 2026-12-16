@@ -21,20 +21,20 @@ from .typing import Column, DataFrame
 LABELS = 10                                     # a numeric y with more distinct values than this is a regression
 
 
-def evaluate(y: Column, *scores: Column | DataFrame, spec: str = "", pos: Any = None, **kw: Any) -> np.ndarray:
+def evaluate(y_true: Column, *scores: Column | DataFrame, spec: str = "", pos: Any = None, **kw: Any) -> np.ndarray:
     """A model report in one figure: kx.evaluate(y_true, score) or kx.evaluate(y_true, gbm, logreg).
     The task comes from the data:
 
-    - binary y, 1-D scores: roc, pr, calib, proba (2 x 2), every score in each panel but proba (the first)
+    - binary y_true, 1-D scores: roc, pr, calib, proba (2 x 2), every score in each panel but proba (the first)
     - 2-D score (multiclass): roc per class, cm of the most likely class, proba of the true class
-    - numeric y, many values: pva, resid, and a hist of the residuals
+    - numeric y_true, many values: pva, resid, and a hist of the residuals
 
-    spec= adds a theme and flags to every panel: kx.evaluate(y, score, spec='dark-grid').
+    spec= adds a theme and flags to every panel: kx.evaluate(y_true, score, spec='dark-grid').
     pos= names the positive label of a binary task: kx.evaluate(survived, score, pos='died').
     Other keywords go to kx.grid (figsize=...). Returns the flat array of axes; the figure is axs[0].figure."""
     if not scores:
         raise TypeError("kx.evaluate needs y_true and at least one score: kx.evaluate(y_true, score)")
-    y, scores = wrap(y), tuple(wrap(s) for s in scores)
+    y, scores = wrap(y_true), tuple(wrap(s) for s in scores)
     task = _task(y, scores)
     if task != "binary" and len(scores) > 1:
         raise ValueError(f"a {task} report takes one model's {'scores' if task == 'multiclass' else 'predictions'}; "

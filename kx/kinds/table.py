@@ -15,6 +15,7 @@ from matplotlib.image import AxesImage
 from numpy.typing import ArrayLike
 
 from .. import _stats
+from .._deprecate import renamed
 from .._frame import column, wrap
 from .._metrics import binary
 from .._spec import kind
@@ -214,35 +215,36 @@ def _matrix(ax: Axes, frame: pd.DataFrame, flags: set[str], cblabel: str, fmt: s
     return im
 
 
-def _pair_columns(x: Any, cols: list[str] | None) -> tuple[list[Any], np.ndarray]:
-    """The names and values (rows x columns, floats) of a scatter matrix's columns: cols= in its order, else every
-    numeric (not bool) column; 2 to 8 of them."""
+def _pair_columns(x: Any, columns: list[str] | None) -> tuple[list[Any], np.ndarray]:
+    """The names and values (rows x columns, floats) of a scatter matrix's columns: columns= in its order, else
+    every numeric (not bool) column; 2 to 8 of them."""
     df = wrap(x)
-    if cols is not None:
-        missing = [c for c in cols if c not in df.columns]
+    if columns is not None:
+        missing = [c for c in columns if c not in df.columns]
         if missing:
-            raise ValueError(f"cols= names {missing}, which the table does not have. Columns: {list(df.columns)}")
-        text = [str(c) for c in cols if not df.get_column(c).dtype.is_numeric()]
+            raise ValueError(f"columns= names {missing}, which the table does not have. Columns: {list(df.columns)}")
+        text = [str(c) for c in columns if not df.get_column(c).dtype.is_numeric()]
         if text:
-            raise ValueError(f"kind 'pair' plots numbers; cols= {text} are not. Pass a category as by=")
-        names = list(cols)
+            raise ValueError(f"kind 'pair' plots numbers; columns= {text} are not. Pass a category as by=")
+        names = list(columns)
     else:
         names = [c for c in df.columns if df.get_column(c).dtype.is_numeric()]
     if len(names) < 2:
         raise ValueError(f"kind 'pair' needs at least 2 numeric columns, got {len(names)}")
     if len(names) > MAX_PAIRS:
         raise ValueError(f"kind 'pair' with {len(names)} numeric columns is {len(names) ** 2} panels; "
-                         f"pick at most {MAX_PAIRS} with cols=[...]")
+                         f"pick at most {MAX_PAIRS} with columns=[...]")
     return names, _floats([df.get_column(c) for c in names], len(df))
 
 
 @kind("pair", table=True, takes_by=True, panels=True)
+@renamed(cols="columns")
 def pair(ax: Axes, x: Any, y: None, z: None, flags: set[str], by: ArrayLike | None = None,
-         cols: list[str] | None = None, **kw: Any) -> np.ndarray:
+         columns: list[str] | None = None, **kw: Any) -> np.ndarray:
     """A scatter matrix: every numeric column against every other, and on the diagonal each column's density
     (a KDE per group), x shared down each column and y along each row: kx.plot(df, 'pair', by='class').
-    cols= picks and orders the columns (at most 8). Returns the k x k panels, row by row. kw: ax.scatter."""
-    names, values = _pair_columns(x, cols)
+    columns= picks and orders the columns (at most 8). Returns the k x k panels, row by row. kw: ax.scatter."""
+    names, values = _pair_columns(x, columns)
     k, n = values.shape[1], len(values)
     groups, masks = _levels(by) if by is not None else ([None], [np.ones(n, dtype=bool)])
     colors = plt.rcParams["axes.prop_cycle"].by_key()["color"]

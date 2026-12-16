@@ -195,7 +195,7 @@ def test_cramers_matrix_of_the_categorical_columns() -> None:
 
 
 def test_cramers_heat_map_on_0_1_with_two_decimals() -> None:
-    ax = kx.cramers(PASSENGERS, cols=["sex", "survived", "pclass"], title="V")
+    ax = kx.cramers(PASSENGERS, columns=["sex", "survived", "pclass"], title="V")
     image = ax.images[0]
     assert image.norm.vmin == 0
     assert image.norm.vmax == 1
@@ -211,8 +211,8 @@ def test_cramers_cluster_puts_associated_columns_together() -> None:
 
 
 def test_cramers_errors() -> None:
-    with pytest.raises(ValueError, match=r"cols= names \['nope'\]"):
-        kx.cramers(PASSENGERS, cols=["sex", "nope"])
+    with pytest.raises(ValueError, match=r"columns= names \['nope'\]"):
+        kx.cramers(PASSENGERS, columns=["sex", "nope"])
     with pytest.raises(ValueError, match="compares pairs"):
         kx.cramers(PASSENGERS[["age", "fare", "sex"]])
 
@@ -294,7 +294,7 @@ def test_typing_names_the_input_types() -> None:
     hints = typing.get_type_hints(kx.plot)
     assert hints["by"] == kx.typing.Column | str | None
     assert typing.get_type_hints(kx.cramers)["df"] is kx.typing.DataFrame
-    assert typing.get_type_hints(kx.evaluate)["y"] == kx.typing.Column
+    assert typing.get_type_hints(kx.evaluate)["y_true"] == kx.typing.Column
     for f in (kx.missing, kx.embed, kx.load):
         typing.get_type_hints(f)                # every public annotation resolves
 

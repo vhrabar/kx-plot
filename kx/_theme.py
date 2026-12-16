@@ -8,6 +8,7 @@ import matplotlib.pyplot as plt
 from matplotlib.colors import Colormap, LinearSegmentedColormap, ListedColormap, to_hex
 
 from . import _files
+from ._deprecate import renamed
 
 BUILTIN_CMAPS = ("viridis", "magma", "plasma", "inferno", "cividis", "turbo",
                  "twilight", "coolwarm", "berlin", "managua", "vanimo")
@@ -24,15 +25,15 @@ _RUNTIME_PALETTES: dict[str, list[str]] = {}
 _RUNTIME_CMAPS: set[str] = set()
 
 
-def styles() -> list[str]:
+def themes() -> list[str]:
     """List available theme names."""
     return _files.names("styles", ".mplstyle")
 
 
 def style_path(name: str) -> str:
     """Path to styles/<name>.mplstyle; unknown names raise ValueError."""
-    if name not in styles():
-        raise ValueError(f"unknown theme {name!r}. Available: {styles()}")
+    if name not in themes():
+        raise ValueError(f"unknown theme {name!r}. Available: {themes()}")
     return _files.path("styles", f"{name}.mplstyle")
 
 
@@ -132,13 +133,15 @@ def _hexes(colors: Sequence[Any], least: int) -> list[str]:
     return out
 
 
-def show(name: str) -> None:
-    """Print the contents of a style file."""
-    with open(style_path(name)) as f:
+@renamed(name="theme")
+def show(theme: str) -> None:
+    """Print the contents of a theme file."""
+    with open(style_path(theme)) as f:
         print(f.read())
 
 
-def use(name: str = "dark", palette: str | list[str] | None = None, cmap: str | None = None,
+@renamed(name="theme")
+def use(theme: str = "dark", palette: str | list[str] | None = None, cmap: str | None = None,
         **rc: Any) -> None:
     """Apply a theme, optional palette (name from styles/palettes/ or list of colors),
     colormap (one of kx.cmaps(), '_r' reverses it), and rcParam overrides.
@@ -146,7 +149,7 @@ def use(name: str = "dark", palette: str | list[str] | None = None, cmap: str | 
     """
     if cmap is not None and cmap.removesuffix("_r") not in cmaps():
         raise ValueError(f"unknown cmap {cmap!r}. Available: {cmaps()} (add '_r' to reverse)")
-    plt.style.use(["default", style_path(name)])       # reset first so themes never mix
+    plt.style.use(["default", style_path(theme)])      # reset first so themes never mix
     if cmap:
         if cmap not in mpl.colormaps:                   # '<name>_r' that matplotlib does not ship
             mpl.colormaps.register(mpl.colormaps[cmap.removesuffix("_r")].reversed(), name=cmap)
@@ -160,11 +163,12 @@ def use(name: str = "dark", palette: str | list[str] | None = None, cmap: str | 
     plt.rcParams.update({k.replace("__", "."): v for k, v in rc.items()})
 
 
+@renamed(name="theme")
 @contextlib.contextmanager
-def context(name: str = "dark", palette: str | list[str] | None = None, cmap: str | None = None,
+def context(theme: str = "dark", palette: str | list[str] | None = None, cmap: str | None = None,
             **rc: Any) -> Iterator[None]:
     """kx.use for one with block:  with kx.context('paper', palette='okabe'): ...
     Same arguments as kx.use; the previous rcParams come back on exit, also after an error."""
     with mpl.rc_context():
-        use(name, palette, cmap, **rc)
+        use(theme, palette, cmap, **rc)
         yield

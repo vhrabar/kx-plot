@@ -26,7 +26,7 @@ Themes, palettes and colormaps
 .. autofunction:: kx.use
 .. autofunction:: kx.context
 .. autofunction:: kx.register
-.. autofunction:: kx.styles
+.. autofunction:: kx.themes
 .. autofunction:: kx.palettes
 .. autofunction:: kx.palette
 .. autofunction:: kx.cmaps
@@ -40,6 +40,7 @@ Specs
    :members: slug
 
 .. autoexception:: kx.SpecError
+.. autoexception:: kx.KxDeprecationWarning
 
 .. autofunction:: kx.grammar
 .. autofunction:: kx.source

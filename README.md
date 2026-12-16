@@ -68,7 +68,7 @@ kx.plot(df.value, spec='box', by=df.group)         # one box per group (also rid
 |       | `mono` `highcontrast` `greybg` `sollight` `soldark` `nord` `dracula` `gruvbox`                |
 | flags | `grid` `leg` `legout` `tight` `rot` `wrap` `logx` `logy` `logxy` `symlogy` `zero` `eq` `pct`  |
 |       | `si` `facet`; per kind: `stack` `norm` `cum` `date` `mk` `endlab` `ci` `sort` `ann` `mean`    |
-|       | `median` `sd` `nocb` `sym` `logc` `corr` `all` `diag` `fit` `best` `raw` `sig` `partial`      |
+|       | `median` `std` `nocb` `sym` `logc` `corr` `all` `diag` `fit` `best` `raw` `sig` `partial`     |
 |       | `week` `sum` `paired`                                                                         |
 
 `stack` works with `area`, `bar`, `barh` and `hist`. `norm` is a 100% stack for `area` and a
@@ -96,7 +96,7 @@ kx.evaluate(df['survived'], df['score'])
 
 `ci` draws the mean of the rows at each x with a bootstrap 95% interval: a band on `line` and `step`, error bars
 on `bar` and `barh` (`n_boot=` resamples, 1000; `seed=`, 0). `errbar` is the mean and interval per series or
-`by=` group, `sd` for mean ± one standard deviation instead, `sig` for the tests as on `box`.
+`by=` group, `std` for mean ± one standard deviation instead, `sig` for the tests as on `box`.
 `endlab` writes each line's name at its right end instead of a legend, on `line`, `step`, `band` and `area`.
 `lollipop` is a dot per category on a stem from 0, or with `z` a dumbbell from `y` to `z` (`sort` by the change).
 

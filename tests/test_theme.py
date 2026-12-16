@@ -107,15 +107,15 @@ def test_palettes_discovers_new_files(tmp_path: Path, monkeypatch: pytest.Monkey
     (tmp_path / "styles" / "palettes" / "mine.txt").write_text("# comment\n\n112233\n  AABBCC  \n")
     monkeypatch.setattr(kx._files, "root", str(tmp_path))
     assert kx.palettes() == ["mine"]
-    assert kx.styles() == []                    # the subfolder is not a theme
+    assert kx.themes() == []                    # the subfolder is not a theme
     assert kx.palette("mine") == ["#112233", "#AABBCC"]
 
 
 # ---------- colormaps ----------
 def test_cmaps_lists_matplotlib_builtins() -> None:
-    names = (*kx.BUILTIN_CMAPS, *kx.BREWER_CMAPS, *kx.VENDORED_CMAPS)
+    names = (*kx._theme.BUILTIN_CMAPS, *kx._theme.BREWER_CMAPS, *kx._theme.VENDORED_CMAPS)
     assert kx.cmaps() == sorted(n for n in names if n in mpl.colormaps)
-    assert set(kx.BUILTIN_CMAPS) - {"berlin", "managua", "vanimo"} <= set(kx.cmaps())   # only these need 3.10
+    assert set(kx._theme.BUILTIN_CMAPS) - {"berlin", "managua", "vanimo"} <= set(kx.cmaps())   # only these need 3.10
 
 
 def test_cmaps_skips_names_missing_from_matplotlib(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -125,13 +125,13 @@ def test_cmaps_skips_names_missing_from_matplotlib(monkeypatch: pytest.MonkeyPat
     assert kx.cmaps() == ["viridis"]
 
 
-@pytest.mark.parametrize("name", kx.VENDORED_CMAPS)
+@pytest.mark.parametrize("name", kx._theme.VENDORED_CMAPS)
 def test_vendored_cmaps_are_registered(name: str) -> None:
     assert mpl.colormaps[name].N == 256
     assert name in kx.cmaps()
 
 
-@pytest.mark.parametrize(("name", "brewer"), kx.BREWER_CMAPS.items())
+@pytest.mark.parametrize(("name", "brewer"), kx._theme.BREWER_CMAPS.items())
 def test_brewer_cmaps_are_lowercase_copies(name: str, brewer: str) -> None:
     assert name in mpl.colormaps
     assert name in kx.cmaps()
@@ -140,7 +140,7 @@ def test_brewer_cmaps_are_lowercase_copies(name: str, brewer: str) -> None:
         assert to_hex(mpl.colormaps[name](v)) == to_hex(mpl.colormaps[brewer](v))
 
 
-@pytest.mark.parametrize("name", ["viridis", *kx.BREWER_CMAPS, *kx.VENDORED_CMAPS])
+@pytest.mark.parametrize("name", ["viridis", *kx._theme.BREWER_CMAPS, *kx._theme.VENDORED_CMAPS])
 def test_use_reversed_cmap(name: str) -> None:
     kx.use("light", cmap=f"{name}_r")
     rev = kx.plot(X, Y, Z, "scatter").collections[0].get_cmap()
@@ -148,7 +148,7 @@ def test_use_reversed_cmap(name: str) -> None:
     assert to_hex(rev(1.0)) == to_hex(mpl.colormaps[name](0.0))
 
 
-@pytest.mark.parametrize("name", [*kx.BUILTIN_CMAPS, *kx.BREWER_CMAPS, *kx.VENDORED_CMAPS])
+@pytest.mark.parametrize("name", [*kx._theme.BUILTIN_CMAPS, *kx._theme.BREWER_CMAPS, *kx._theme.VENDORED_CMAPS])
 def test_use_cmap_colours_scatter(name: str) -> None:
     if name not in mpl.colormaps:
         pytest.skip(f"{name} needs a newer matplotlib")
@@ -176,7 +176,7 @@ def test_styles_discovers_new_files(tmp_path: Path, monkeypatch: pytest.MonkeyPa
     (tmp_path / "styles").mkdir()
     (tmp_path / "styles" / "mine.mplstyle").write_text("lines.linewidth: 3\n")
     monkeypatch.setattr(kx._files, "root", str(tmp_path))
-    assert kx.styles() == ["mine"]
+    assert kx.themes() == ["mine"]
     assert kx.plot(X, Y, "line-mine").lines[0].get_linewidth() == 3
 
 
@@ -247,7 +247,7 @@ def test_scatter_size_follows_theme_markersize() -> None:
 
 
 def test_every_shipped_style_loads() -> None:
-    for name in kx.styles():
+    for name in kx.themes():
         kx.use(name)
 
 
@@ -260,7 +260,7 @@ def _contrast(a: str, b: str) -> float:
     return (hi + 0.05) / (lo + 0.05)
 
 
-@pytest.mark.parametrize("name", kx.styles())
+@pytest.mark.parametrize("name", kx.themes())
 def test_theme_text_and_lines_stand_out(name: str) -> None:
     kx.use(name)
     rc = mpl.rcParams

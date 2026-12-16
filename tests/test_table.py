@@ -249,7 +249,7 @@ def _offsets(ax: Axes) -> list[np.ndarray]:
 
 
 def test_pair_scatters_off_the_diagonal_one_colour_per_group() -> None:
-    axs = kx.plot(EMBEDDING, "pair", by="label", cols=FOUR)
+    axs = kx.plot(EMBEDDING, "pair", by="label", columns=FOUR)
     assert isinstance(axs, np.ndarray)
     assert axs.shape == (16,)
     groups = sorted(EMBEDDING.label.unique())
@@ -263,7 +263,7 @@ def test_pair_scatters_off_the_diagonal_one_colour_per_group() -> None:
 
 
 def test_pair_diagonal_density_per_group_on_an_inset_sharing_x() -> None:
-    axs = kx.plot(EMBEDDING, "pair", by="label", cols=FOUR)
+    axs = kx.plot(EMBEDDING, "pair", by="label", columns=FOUR)
     diag = axs[0]
     inset = diag.child_axes[0]
     assert len(inset.lines) == EMBEDDING.label.nunique()
@@ -275,7 +275,7 @@ def test_pair_diagonal_density_per_group_on_an_inset_sharing_x() -> None:
 
 
 def test_pair_shares_x_down_columns_and_y_along_rows_labels_outside() -> None:
-    axs = kx.plot(EMBEDDING, "pair", cols=FOUR).reshape(4, 4)
+    axs = kx.plot(EMBEDDING, "pair", columns=FOUR).reshape(4, 4)
     for r in range(4):
         for c in range(4):
             assert axs[r, c].get_shared_x_axes().joined(axs[r, c], axs[0, c])
@@ -302,7 +302,7 @@ def test_pair_in_a_grid_cell_keeps_the_figure() -> None:
     left, right = kx.grid(2)
     fig = left.figure
     size = tuple(fig.get_size_inches())
-    axs = kx.plot(EMBEDDING, "pair", cols=["x", "y"], ax=right)
+    axs = kx.plot(EMBEDDING, "pair", columns=["x", "y"], ax=right)
     assert tuple(fig.get_size_inches()) == size
     assert len(fig.axes) == 1 + 4
     assert all(a.get_subplotspec().get_topmost_subplotspec() == right.get_subplotspec() for a in axs)
@@ -316,8 +316,8 @@ def test_pair_constant_column_draws_no_density() -> None:
 
 
 @pytest.mark.parametrize(("frame", "kw", "match"), [
-    (EMBEDDING, {"cols": ["x", "nope"]}, r"cols= names \['nope'\]"),
-    (EMBEDDING, {"cols": ["x", "label"]}, r"cols= \['label'\] are not"),
+    (EMBEDDING, {"columns": ["x", "nope"]}, r"columns= names \['nope'\]"),
+    (EMBEDDING, {"columns": ["x", "label"]}, r"columns= \['label'\] are not"),
     (EMBEDDING[["x", "label"]], {}, "at least 2 numeric columns"),
     (EMBEDDING, {}, "13 numeric columns is 169 panels"),
 ])

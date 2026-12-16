@@ -14,7 +14,7 @@ Token grammar for kx.plot(spec):   kind-theme-flag-flag-...
           and per kind: stack norm cum (bars, area, hist), date mk endlab (lines), sort ann (bars, count, lollipop),
           ci (line, step, bar, barh),
           stack norm (count),
-          mean median ann (distributions), sig (box, violin, errbar), ann sd (errbar),
+          mean median ann (distributions), sig (box, violin, errbar), ann std (errbar),
           nocb sym logc (scatter, heat, hexbin, cluster, joint), corr ann (heat, cluster),
           norm ann nocb logc (crosstab), ann all (missing), sort (nullmap), diag (scatter, hexbin, joint),
           fit (scatter, joint), norm ann nocb (cm), norm (proba), best (thresh, loss, elbow),
@@ -66,9 +66,10 @@ from typing import Any
 
 from matplotlib.axes import Axes
 
-from . import typing
+from . import _theme, typing
 from ._cramers import cramers
 from ._data import datasets, load
+from ._deprecate import KxDeprecationWarning, warn
 from ._embed import embed
 from ._evaluate import evaluate
 from ._grid import grid
@@ -78,23 +79,20 @@ from ._plot import plot
 from ._save import save
 from ._spec import COMMON_FLAGS, KINDS, Spec, SpecError, all_flags, parse
 from ._theme import (
-    BREWER_CMAPS,
-    BUILTIN_CMAPS,
-    VENDORED_CMAPS,
     cmaps,
     context,
     palette,
     palettes,
     register,
     show,
-    styles,
+    themes,
     use,
 )
 from .typing import DataFrame
 
-__all__ = ["BREWER_CMAPS", "BUILTIN_CMAPS", "VENDORED_CMAPS", "Spec", "SpecError", "__version__", "cmaps", "context",
+__all__ = ["KxDeprecationWarning", "Spec", "SpecError", "__version__", "cmaps", "context",
            "cramers", "datasets", "embed", "evaluate", "grammar", "grid", "load", "missing", "overview", "palette",
-           "palettes", "parse", "plot", "pr_ap", "register", "roc_auc", "save", "show", "source", "styles", "typing",
+           "palettes", "parse", "plot", "pr_ap", "register", "roc_auc", "save", "show", "source", "themes", "typing",
            "use"]
 
 
@@ -115,6 +113,16 @@ def _version() -> str:
 
 
 __version__ = _version()
+
+_MOVED = {"styles": "themes", **dict.fromkeys(("BREWER_CMAPS", "BUILTIN_CMAPS", "VENDORED_CMAPS"), "cmaps")}
+
+
+def __getattr__(name: str) -> Any:
+    """The names that left kx for 1.0, with a warning: they work until 2.0."""
+    if name not in _MOVED:
+        raise AttributeError(f"module 'kx' has no attribute {name!r}")
+    warn(f"kx.{name}", f"kx.{_MOVED[name]}()")
+    return themes if name == "styles" else getattr(_theme, name)
 
 
 def _kind(name: str):  # noqa: ANN202
@@ -139,7 +147,7 @@ def grammar(kind: str | None = None) -> None:
             print(f"axes : {k.projection}; kx.plot swaps a given ax for {k.projection} axes in its place")
         return
     print("kind :", sorted(KINDS))
-    print("theme:", styles())
+    print("theme:", themes())
     print("flags:", sorted(all_flags()))
     print("palettes (kx.use):", palettes())
     print("cmaps    (kx.use):", cmaps())

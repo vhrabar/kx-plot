@@ -185,7 +185,7 @@ def main() -> None:
         with open(os.path.join(out_dir, f"{page}.rst"), "w") as f:
             f.write("\n".join(body))
     lists = {                                   # included by spec.rst, so the lists never go stale
-        "_themes.rst": kx.styles(),
+        "_themes.rst": kx.themes(),
         "_palettes.rst": kx.palettes(),
         "_cmaps.rst": kx.cmaps(),
     }

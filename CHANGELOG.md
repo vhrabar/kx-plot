@@ -12,6 +12,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ### Changed
 
+- Names settled for 1.0. The old ones work until 2.0 and raise a `kx.KxDeprecationWarning` once per session:
+  - flag `sd` (`errbar`) is now `std`, as on `meanimg`; the axis label reads `mean ± std`
+  - `cols=` in `pair` and `kx.cramers` is now `columns=`; a grid's width stays `cols=`
+  - `kx.use(name=)`, `kx.context(name=)` and `kx.show(name=)` are now `theme=`, and `kx.styles()` is `kx.themes()`
+  - `kx.BREWER_CMAPS`, `kx.BUILTIN_CMAPS` and `kx.VENDORED_CMAPS` are no longer public; `kx.cmaps()` lists the colormaps
+- `kx.evaluate`'s first parameter is `y_true`, as in `kx.roc_auc`, and `bar`'s undocumented `horizontal=` is gone: use `barh`. Neither has an alias.
 - kx needs matplotlib 3.9 or newer (it was 3.7): older versions fail inside matplotlib on an all-missing colour or error column, and 3.8.0 on some `hexbin` data.
 
 ### Fixed
