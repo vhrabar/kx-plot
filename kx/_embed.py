@@ -1,7 +1,7 @@
 """kx.embed: project a table or images to 2-D (PCA, t-SNE or UMAP) and plot it with the embed kind."""
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, cast
 
 import narwhals.stable.v2 as nw
 import numpy as np
@@ -21,20 +21,33 @@ NEEDS = {"tsne": ("sklearn.manifold", "TSNE", "scikit-learn"), "umap": ("umap", 
 def embed(data: DataFrame | ArrayLike, method: str = "pca", by: Column | str | None = None, spec: str = "",
           seed: int = 0, ax: Axes | None = None, title: str | None = None, **kw: Any) -> Axes:
     """kx.embed(df, by='label') or kx.embed(images, labels): the rows in 2-D, coloured by label.
-    data: a dataframe, pandas, polars, ... (its numeric columns, standardised; by= may name a column, left out of
-    them), a 2-D array of features, or images (an (N, H, W[, C]) array or a list, flattened; all one size).
-    method: 'pca' (numpy, the explained variance in the axis labels), 'tsne' (scikit-learn) or 'umap'
-    (umap-learn): pip install 'kx-plot[embed]'. seed= fixes t-SNE and UMAP; other keywords go to them.
-    spec= adds a theme and flags (kx.embed(df, by='label', spec='dark-ann')). Returns the axes; the coordinates
-    are ax.embedding."""
+
+    :param data: a dataframe (its numeric columns, standardised), a 2-D array of features, or images (an
+        (N, H, W[, C]) array or a list, flattened; all one size)
+    :param method: 'pca' (numpy, the explained variance in the axis labels), 'tsne' (scikit-learn) or 'umap'
+        (umap-learn); the last two need pip install 'kx-plot[embed]'
+    :param by: a label per row, or the name of a column, which is then left out of the features
+    :param spec: a theme and flags: kx.embed(df, by='label', spec='dark-ann')
+    :param seed: the random seed of t-SNE and UMAP
+    :param ax: the axes to draw on, else a new figure
+    :param title: the title
+    :param kw: go to t-SNE or UMAP (perplexity=, n_neighbors=, ...)
+    :returns: the axes; the coordinates are ax.embedding
+    :raises kx.SpecError: if the spec has a token that is wrong
+    :raises ValueError: if the method is unknown, by is not a column, or the data cannot be projected: a missing
+        value, fewer than 3 rows, fewer than 2 features for PCA, no numeric column, or images of different sizes
+    :raises TypeError: if by names a column but data is not a dataframe, data is a lazy frame, or 'pca' gets options
+    :raises ImportError: if the method's library is not installed
+    """
     if method not in METHODS:
         raise ValueError(f"unknown method {method!r}; use one of {list(METHODS)}")
     if kw and method == "pca":
         raise TypeError(f"method='pca' takes no options, got {sorted(kw)}")
     features, by = _features(wrap(data), wrap(by))
     coords, names = _project(features, method, seed, kw)
-    axes = plot(pd.Series(coords[:, 0], name=names[0]), pd.Series(coords[:, 1], name=names[1]),
-                spec="-".join(["embed", *([spec] if spec else [])]), by=by, ax=ax, title=title)
+    axes = cast("Axes", plot(pd.Series(coords[:, 0], name=names[0]), pd.Series(coords[:, 1], name=names[1]),
+                spec="-".join(["embed", *([spec] if spec else [])]), by=by, ax=ax, title=title))
+    # pyrefly: ignore[missing-attribute]
     axes.embedding = coords
     return axes
 
@@ -51,7 +64,8 @@ def _features(data: Any, by: ArrayLike | str | None) -> tuple[np.ndarray, ArrayL
             raise ValueError("kx.embed needs numeric columns to project; this table has none")
         values = np.column_stack([np.asarray(s.cast(nw.Float64).to_numpy(), dtype=float) for s in cols])
         spread = values.std(axis=0)
-        values = (values - values.mean(axis=0)) / np.where(spread > 0, spread, 1)   # one unit per column
+        # one unit per column
+        values = (values - values.mean(axis=0)) / np.where(spread > 0, spread, 1)
     elif isinstance(by, str):
         raise TypeError(f"by={by!r} names a column, which needs a DataFrame: kx.embed(df, by={by!r})")
     elif isinstance(data, np.ndarray) and data.dtype != object and data.ndim == 2:

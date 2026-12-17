@@ -249,7 +249,7 @@ def _offsets(ax: Axes) -> list[np.ndarray]:
 
 
 def test_pair_scatters_off_the_diagonal_one_colour_per_group() -> None:
-    axs = kx.plot(EMBEDDING, "pair", by="label", cols=FOUR)
+    axs = kx.plot(EMBEDDING, "pair", by="label", columns=FOUR)
     assert isinstance(axs, np.ndarray)
     assert axs.shape == (16,)
     groups = sorted(EMBEDDING.label.unique())
@@ -263,7 +263,7 @@ def test_pair_scatters_off_the_diagonal_one_colour_per_group() -> None:
 
 
 def test_pair_diagonal_density_per_group_on_an_inset_sharing_x() -> None:
-    axs = kx.plot(EMBEDDING, "pair", by="label", cols=FOUR)
+    axs = kx.plot(EMBEDDING, "pair", by="label", columns=FOUR)
     diag = axs[0]
     inset = diag.child_axes[0]
     assert len(inset.lines) == EMBEDDING.label.nunique()
@@ -275,7 +275,7 @@ def test_pair_diagonal_density_per_group_on_an_inset_sharing_x() -> None:
 
 
 def test_pair_shares_x_down_columns_and_y_along_rows_labels_outside() -> None:
-    axs = kx.plot(EMBEDDING, "pair", cols=FOUR).reshape(4, 4)
+    axs = kx.plot(EMBEDDING, "pair", columns=FOUR).reshape(4, 4)
     for r in range(4):
         for c in range(4):
             assert axs[r, c].get_shared_x_axes().joined(axs[r, c], axs[0, c])
@@ -293,7 +293,7 @@ def test_pair_takes_numeric_columns_and_legends_groups_beside() -> None:
     assert legend.get_title().get_text() == "sex"
     assert all(h.get_alpha() == 1 for h in legend.legend_handles)
     fig = axs[0].figure
-    assert fig._suptitle.get_text() == "passengers"
+    assert fig.get_suptitle() == "passengers"
     assert fig.get_figwidth() > fig.get_figheight() >= 4 * 1.8    # sized to the matrix, room for the legend
     assert kx.plot(PASSENGERS, "pair")[3].get_legend() is None
 
@@ -302,7 +302,7 @@ def test_pair_in_a_grid_cell_keeps_the_figure() -> None:
     left, right = kx.grid(2)
     fig = left.figure
     size = tuple(fig.get_size_inches())
-    axs = kx.plot(EMBEDDING, "pair", cols=["x", "y"], ax=right)
+    axs = kx.plot(EMBEDDING, "pair", columns=["x", "y"], ax=right)
     assert tuple(fig.get_size_inches()) == size
     assert len(fig.axes) == 1 + 4
     assert all(a.get_subplotspec().get_topmost_subplotspec() == right.get_subplotspec() for a in axs)
@@ -316,8 +316,8 @@ def test_pair_constant_column_draws_no_density() -> None:
 
 
 @pytest.mark.parametrize(("frame", "kw", "match"), [
-    (EMBEDDING, {"cols": ["x", "nope"]}, r"cols= names \['nope'\]"),
-    (EMBEDDING, {"cols": ["x", "label"]}, r"cols= \['label'\] are not"),
+    (EMBEDDING, {"columns": ["x", "nope"]}, r"columns= names \['nope'\]"),
+    (EMBEDDING, {"columns": ["x", "label"]}, r"columns= \['label'\] are not"),
     (EMBEDDING[["x", "label"]], {}, "at least 2 numeric columns"),
     (EMBEDDING, {}, "13 numeric columns is 169 panels"),
 ])
@@ -379,7 +379,7 @@ def test_cluster_nocb_and_method_and_title_over_the_block() -> None:
     top, _, cells = kx.plot(MEANS, "cluster-nocb", method="ward", title="means")
     assert len(cells.figure.axes) == 3
     assert top.get_title() == ""
-    assert cells.figure._suptitle.get_text() == "means"
+    assert cells.figure.get_suptitle() == "means"
     ward = kx._stats.leaves(kx._stats.linkage(MEANS.to_numpy(), "ward"))
     assert _labels(cells.yaxis) == [MEANS.index[i] for i in ward]
     _, grid_cell = kx.grid(2)
@@ -460,6 +460,47 @@ def test_mosaic_counts_nan_and_leaves_slivers_unlabelled() -> None:
     assert {"144", "73", "10"} <= labelled
     filled = [p for p in _tiles(ax) if p.get_width() * p.get_height() > 0]
     assert len(ax.texts) < len(filled)                                   # the NaN column's slivers stay bare
+
+
+@pytest.mark.filterwarnings("error")
+@pytest.mark.parametrize("backend", ["pandas", "polars"])
+def test_mosaic_keeps_an_unused_level_as_an_empty_column(backend: str) -> None:
+    df = pd.DataFrame({"x": pd.Categorical(["a", "a", "b", "c"], categories=["a", "b", "z", "c"]),
+                       "y": ["u", "v", "u", "v"]})
+    ax = kx.plot(df if backend == "pandas" else _to_polars(df), "x", "y", "mosaic")
+    assert [t.get_text() for t in ax.get_xticklabels()] == ["a", "b", "z", "c"]
+    tiles = _tiles(ax)
+    assert len(tiles) == 4
+    assert all(np.isfinite([p.get_x(), p.get_y(), p.get_width(), p.get_height()]).all() for p in tiles)
+    a, _, b, c = tiles
+    assert a.get_width() == pytest.approx(2 * b.get_width()) == pytest.approx(2 * c.get_width())
+
+
+def _shown(ax: Axes) -> list[str]:
+    """The x tick labels that are visible once the figure is drawn."""
+    ax.figure.canvas.draw()
+    return [t.get_text() for t in ax.get_xticklabels() if t.get_visible()]
+
+
+@pytest.mark.parametrize("backend", ["pandas", "polars"])
+def test_mosaic_drops_the_label_of_a_thin_column_that_would_overlap(backend: str) -> None:
+    df = PASSENGERS if backend == "pandas" else _to_polars(PASSENGERS)
+    ax = kx.plot(df, "port", "pclass", "mosaic")
+    ax.figure.set_size_inches(4, 3)
+    assert _shown(ax) == ["Cherbourg", "Southampton", "NaN"]
+    # decided at each draw: a wider figure has room for all
+    ax.figure.set_size_inches(14, 3)
+    assert _shown(ax) == ["Cherbourg", "Queenstown", "Southampton", "NaN"]
+    ax = kx.plot(df, "port", "pclass", "mosaic-rot")
+    ax.figure.set_size_inches(4, 3)
+    assert len(_shown(ax)) == 4
+
+
+def test_clear_shades_towards_white_with_lines_between_the_tiles() -> None:
+    kx.use("clear")
+    first, second = _tiles(kx.plot(PASSENGERS, "pclass", "sex", "survived", spec="mosaic"))[:2]
+    assert np.all(np.array(second.get_facecolor()[:3]) > first.get_facecolor()[:3])
+    assert _tiles(kx.plot(PASSENGERS, "pclass", "sex", "treemap"))[0].get_edgecolor() == (1, 1, 1, 1)
 
 
 def test_mosaic_alone_keeps_its_legend_and_in_a_grid_leaves_the_layout() -> None:
@@ -601,6 +642,15 @@ def test_target_cuts_a_numeric_x_at_its_quantiles() -> None:
     assert rows[:-1].max() - rows[:-1].min() <= 3
     assert rows[-1] == PASSENGERS.age.isna().sum()
     assert rate[-1] == pytest.approx(PASSENGERS.survived[PASSENGERS.age.isna()].mean())
+
+
+def test_target_shows_every_other_edge_when_they_are_crowded() -> None:
+    ax = kx.plot(PASSENGERS, "age", "survived", "target")
+    ax.figure.set_size_inches(14, 4)
+    every = _shown(ax)
+    assert len(every) == 12
+    ax.figure.set_size_inches(5, 4)
+    assert _shown(ax) == [*every[:10:2], "NaN"]
 
 
 def test_target_takes_the_mean_of_a_numeric_y() -> None:

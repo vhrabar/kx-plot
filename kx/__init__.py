@@ -11,17 +11,17 @@ Token grammar for kx.plot(spec):   kind-theme-flag-flag-...
           | acf | season | calendar
   theme : any file name in styles/
   flags : grid | leg | legout | tight | rot | wrap | logx | logy | logxy | symlogy | zero | eq | pct | si | facet
-          and per kind: stack norm cum (bars, area, hist), date mk endlab (lines), sort ann (bars, count, lollipop),
-          ci (line, step, bar, barh),
-          stack norm (count),
-          mean median ann (distributions), sig (box, violin, errbar), ann sd (errbar),
+          and per kind: date mk endlab (line, step, area, band), date (scatter), ci (line, step, bar, barh),
+          stack (area, bar, barh, count, hist), norm (area, count, hist), cum (hist),
+          sort ann (bar, barh, lollipop, count, pie, donut, waffle, target),
+          mean (hist, kde, ridge, ecdf, box, violin, strip), median (hist, kde, ridge, ecdf),
+          ann (hist, kde, ecdf, box, violin, strip, errbar), sig (box, violin, errbar), std (errbar),
           nocb sym logc (scatter, heat, hexbin, cluster, joint), corr ann (heat, cluster),
           norm ann nocb logc (crosstab), ann all (missing), sort (nullmap), diag (scatter, hexbin, joint),
           fit (scatter, joint), norm ann nocb (cm), norm (proba), best (thresh, loss, elbow),
-          nocb sym logc (resid), ann sort (pie, donut, waffle, target), ann (mosaic, treemap, sunburst), raw (radar),
-          mean (parallel), std (meanimg), hsv map (colorhist), hsv (imhist), ann nocb sym logc (embed), partial (acf),
-          week sum mk endlab (season), sum nocb sym logc (calendar), sort ann paired (folds),
-          nocb (shap).
+          nocb sym logc (resid), ann (mosaic, treemap, sunburst), raw (radar), mean (parallel), std (meanimg),
+          hsv map (colorhist), hsv (imhist), ann nocb sym logc (embed), partial (acf),
+          week sum mk endlab (season), sum nocb sym logc (calendar), sort ann paired (folds), nocb (shap).
           kx.grammar(kind) lists them.
 by=    : group labels for x, one series per group (kde, ridge, ecdf, box, violin, strip, errbar, qq, count);
          for radar, parallel and pair a column of the table: kx.plot(df, 'radar', by='class')
@@ -62,13 +62,14 @@ import importlib.metadata
 import inspect
 import os
 import re
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from matplotlib.axes import Axes
 
-from . import typing
+from . import _theme, typing
 from ._cramers import cramers
 from ._data import datasets, load
+from ._deprecate import KxDeprecationWarning, warn
 from ._embed import embed
 from ._evaluate import evaluate
 from ._grid import grid
@@ -76,25 +77,23 @@ from ._metrics import pr_ap, roc_auc
 from ._overview import overview
 from ._plot import plot
 from ._save import save
-from ._spec import COMMON_FLAGS, KINDS, Spec, all_flags, parse
+from ._spec import COMMON, KINDS, Kind, Spec, SpecError, all_flags, parse
 from ._theme import (
-    BREWER_CMAPS,
-    BUILTIN_CMAPS,
-    VENDORED_CMAPS,
     cmaps,
     context,
     palette,
     palettes,
     register,
     show,
-    styles,
+    themes,
     use,
 )
-from .typing import DataFrame
+from .typing import AxesArray, DataFrame, KindName
 
-__all__ = ["BREWER_CMAPS", "BUILTIN_CMAPS", "VENDORED_CMAPS", "Spec", "__version__", "cmaps", "context", "cramers",
-           "datasets", "embed", "evaluate", "grammar", "grid", "load", "missing", "overview", "palette", "palettes",
-           "parse", "plot", "pr_ap", "register", "roc_auc", "save", "show", "source", "styles", "typing", "use"]
+__all__ = ["KxDeprecationWarning", "Spec", "SpecError", "__version__", "cmaps", "context",
+           "cramers", "datasets", "embed", "evaluate", "grammar", "grid", "load", "missing", "overview", "palette",
+           "palettes", "parse", "plot", "pr_ap", "register", "roc_auc", "save", "show", "source", "themes", "typing",
+           "use"]
 
 
 def _version() -> str:
@@ -115,19 +114,37 @@ def _version() -> str:
 
 __version__ = _version()
 
+_MOVED = {"styles": "themes", **dict.fromkeys(("BREWER_CMAPS", "BUILTIN_CMAPS", "VENDORED_CMAPS"), "cmaps")}
 
-def _kind(name: str):  # noqa: ANN202
+
+# hidden from type checkers, which would take any name on kx as found
+if not TYPE_CHECKING:
+    def __getattr__(name: str) -> Any:
+        """The names that left kx for 1.0, with a warning: they work until 2.0."""
+        if name not in _MOVED:
+            raise AttributeError(f"module 'kx' has no attribute {name!r}")
+        warn(f"kx.{name}", f"kx.{_MOVED[name]}()")
+        return themes if name == "styles" else getattr(_theme, name)
+
+
+def _kind(name: str) -> Kind:
     if name not in KINDS:
         raise ValueError(f"unknown kind {name!r}. Available: {sorted(KINDS)}")
     return KINDS[name]
 
 
-def grammar(kind: str | None = None) -> None:
-    """Print the valid tokens for kx.plot specs, or what one kind does and which flags it takes."""
+def grammar(kind: KindName | None = None) -> None:
+    """Print the valid tokens for kx.plot specs, or what one kind draws and the flags and keywords it takes.
+
+    :param kind: the kind to explain; every token if not given
+    :raises ValueError: if there is no such kind
+    """
     if kind:
         k = _kind(kind)
-        print(f"{k.name}: {inspect.getdoc(k.draw)}")
-        print("flags:", sorted(COMMON_FLAGS), "+", sorted(k.flags) or "none of its own")
+        print(f"{k.name}: {k.doc}")
+        _table("flags", k.flags)
+        _table("keywords", {f"{w.name}={w.default!r}": w.text for w in k.keywords})
+        _table("flags of every kind", COMMON)
         if k.takes_table:
             print("data : takes a dataframe (pandas, polars, ...) or 2-D array")
         if k.takes_by:
@@ -138,14 +155,25 @@ def grammar(kind: str | None = None) -> None:
             print(f"axes : {k.projection}; kx.plot swaps a given ax for {k.projection} axes in its place")
         return
     print("kind :", sorted(KINDS))
-    print("theme:", styles())
+    print("theme:", themes())
     print("flags:", sorted(all_flags()))
     print("palettes (kx.use):", palettes())
     print("cmaps    (kx.use):", cmaps())
 
 
-def source(kind: str | None = None) -> None:
-    """Print the code that draws one kind, or every file in this package."""
+def _table(title: str, texts: dict[str, str]) -> None:
+    """A title and a line per name with its text, the texts under each other; nothing for no names."""
+    if texts:
+        width = max(map(len, texts))
+        print(f"{title}:", *(f"  {name:{width}}  {text}" for name, text in texts.items()), sep="\n")
+
+
+def source(kind: KindName | None = None) -> None:
+    """Print the code that draws one kind, or every file in this package.
+
+    :param kind: the kind; every file if not given
+    :raises ValueError: if there is no such kind
+    """
     if kind:
         print(inspect.getsource(_kind(kind).draw))
         return
@@ -155,7 +183,16 @@ def source(kind: str | None = None) -> None:
             print(f"# ---------- kx/{os.path.relpath(p, here)} ----------\n{f.read()}")
 
 
-def missing(df: DataFrame, spec: str = "", **kw: Any) -> Axes:
+def missing(df: DataFrame, spec: str = "", **kw: Any) -> Axes | AxesArray:
     """The share of missing values in each column, labelled: kx.plot(df, 'missing-ann-' + spec).
-    kx.missing(df, 'dark-wrap') adds a theme and flags; other keywords (title=, ax=, ...) go to kx.plot."""
+    kx.missing(df, 'dark-wrap') adds a theme and flags.
+
+    :param df: the table
+    :param spec: a theme and flags
+    :param kw: go to kx.plot (title=, ax=, ...)
+    :returns: the axes; with the flag facet, a flat array of them
+    :raises kx.SpecError: if the spec has a token that is wrong
+    :raises ValueError: if the table has no rows
+    :raises TypeError: if df is a lazy frame
+    """
     return plot(df, "-".join(["missing", "ann", *([spec] if spec else [])]), **kw)

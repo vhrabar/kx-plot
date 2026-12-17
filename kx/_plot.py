@@ -15,6 +15,7 @@ import pandas as pd
 from matplotlib.axes import Axes
 from matplotlib.category import StrCategoryFormatter
 from matplotlib.cm import ScalarMappable
+from matplotlib.figure import Figure, SubFigure
 from matplotlib.layout_engine import ConstrainedLayoutEngine
 from numpy.typing import ArrayLike
 
@@ -22,35 +23,46 @@ from . import kinds  # noqa: F401  (registers every kind)
 from ._frame import wrap
 from ._spec import KINDS, Spec, parse
 from ._theme import style_path
-from ._util import categories, label, split
+from ._util import categories, label, options, split
 from .kinds.basic import _levels
-from .typing import Column, DataFrame
+from .typing import AxesArray, Column, DataFrame
 
-OUTSIDE = {"loc": "center left", "bbox_to_anchor": (1, 0.5)}       # legend right of the axes
-WRAP = 12                                                           # wrap: characters per tick label line
+# legend right of the axes
+OUTSIDE = {"loc": "center left", "bbox_to_anchor": (1, 0.5)}
+# wrap: characters per tick label line
+WRAP = 12
 
 
-def plot(*data: DataFrame | Column | str, spec: str | Spec | None = None, title: str | None = None,
+def plot(*data: DataFrame | Column | str | Spec, spec: str | Spec | None = None, title: str | None = None,
          ax: Axes | None = None, by: Column | str | None = None, facet: Column | str | None = None,
-         **kwargs: Any) -> Axes | np.ndarray:
+         **kwargs: Any) -> Axes | AxesArray:
     """kx.plot(x, y, z, 'scatter-dark-grid-leg')   or   kx.plot(x, y, 'bar-light')
     kx.plot(df, 'month', 'y2025', 'y2026', 'bar')   names columns of a dataframe (pandas, polars, ...).
     kx.plot(df, 'heat')   a table kind takes the whole dataframe (or a 2-D array) instead.
-
-    Up to three arrays x, y, z, then the spec (or spec=). by= gives a group label per x value,
-    one curve, box or violin per group: kx.plot(df, 'value', spec='kde', by='group').
-    Other keywords go to the kind's matplotlib call and win over kx's defaults:
-    kx.plot(x, y, 'line', linewidth=3), kx.plot(x, spec='hist', bins=50). kx.grammar(kind) says which call.
-
-    The facet flag draws the plot once per value of facet= (a column or one label per row), side by side with
-    shared axes and one colour scale: kx.plot(df, 'pclass', 'port', 'crosstab-facet', facet='sex').
+    kx.plot(df, 'value', spec='kde', by='group')   draws one curve per group.
+    kx.plot(df, 'pclass', 'port', 'crosstab-facet', facet='sex')   draws one panel per value of sex.
 
     A theme in the spec applies to this plot only; kx.use() sets the notebook default.
-    Returns the axes; a kind with several panels (or facet) returns them as a flat array, in ax's place when ax=
-    is given.
+
+    :param data: up to three arrays x, y, z, or a dataframe and the names of its columns, then the spec. A table
+        kind takes the dataframe alone
+    :param spec: the spec, 'kind-theme-flag-...', when it is not the last of data; 'line' if there is none
+    :param title: the title; over all the panels of a kind that draws several
+    :param ax: the axes to draw on, else a new figure. A kind with several panels puts them in its place
+    :param by: a group label per x value, or the name of a column: one curve, box or violin per group
+    :param facet: with the flag facet, a label per row or the name of a column: one panel per value, side by side
+        with shared axes and one colour scale
+    :param kwargs: go to the kind, and those it does not know to its matplotlib call, where they win over kx's
+        defaults: linewidth=3, bins=50. kx.grammar(kind) lists the first and names the call
+    :returns: the axes; for a kind with several panels, or facet, a flat array of them
+    :raises kx.SpecError: if the spec has a token that is wrong
+    :raises ValueError: if the data does not fit the kind or its flags, has no rows, or lacks a column named
+    :raises TypeError: if the arguments do not fit together: a table kind with columns, a column name without a
+        dataframe, two specs, more than three arrays, or a lazy frame
     """
     x, y, z, spec, by, facet = _arrays(data, spec, by, facet)
-    name, theme, flags = parse(spec or "line")
+    name, theme, found = parse(spec or "line")
+    flags = set(found)
     kind = KINDS[name]
     if kind.takes_table and not (isinstance(x, (pd.DataFrame, nw.DataFrame)) and y is None
                                  and (by is None or kind.takes_by)):
@@ -68,6 +80,7 @@ def plot(*data: DataFrame | Column | str, spec: str | Spec | None = None, title:
         raise ValueError(f"facet= splits the plot into panels; add the flag: {name}-facet")
     if "facet" in flags and kind.panels:
         raise ValueError(f"kind {name!r} draws several panels already; facet splits a single plot")
+    _need_rows(x, y, z)
     if kind.check:
         kind.check(y, z, flags)
     if "date" in flags:
@@ -82,19 +95,42 @@ def plot(*data: DataFrame | Column | str, spec: str | Spec | None = None, title:
         if "facet" in flags:
             return _facet(ax, kind, x, y, z, by, facet, flags, title, alone, **kwargs)
         out = kind.draw(ax, x, y, z, flags, **({"by": by} if by is not None else {}), **kwargs)
-        axs = _panels(name, out) if kind.panels else [ax]
+        panels = _panels(name, out) if kind.panels else None
+        axs = [ax] if panels is None else list(panels)
         for a in axs:
             _common(a, name, kind.value_axis, flags)
         if title and kind.panels and alone:
-            fig.suptitle(title)                 # the panels fill the figure: one title over them all
+            # the panels fill the figure: one title over them all
+            fig.suptitle(title)
         elif title and kind.panels:
             # over the first panel in the top row, which need not come first: joint returns its scatter first
-            _title_over(min(axs, key=lambda a: a.get_subplotspec().rowspan.start), title)
+            _title_over(min(axs, key=_top_row), title)
         elif title:
             axs[0].set_title(title)
-        if "tight" in flags and not isinstance(fig.get_layout_engine(), ConstrainedLayoutEngine):
-            fig.tight_layout()                  # a constrained figure (kx.grid) is laid out already
-    return axs if kind.panels else ax
+        if "tight" in flags:
+            _tight(fig)
+    return ax if panels is None else panels
+
+
+def _tight(fig: Figure | SubFigure) -> None:
+    """tight: a tight layout, unless the figure has a constrained one (kx.grid) or belongs to a bigger figure."""
+    if isinstance(fig, Figure) and not isinstance(fig.get_layout_engine(), ConstrainedLayoutEngine):
+        fig.tight_layout()
+
+
+def _need_rows(*data: Any) -> None:
+    """Data with no rows (a filter that matched nothing) raises here, before a kind or matplotlib sees it."""
+    for v, name in zip(data, "xyz", strict=True):
+        rows = v.shape[0] if getattr(v, "shape", ()) else len(v) if isinstance(v, (list, tuple)) else None
+        if rows == 0:
+            table = isinstance(v, (pd.DataFrame, nw.DataFrame))
+            raise ValueError(f"{'the table' if table else label(v, name)} has no rows to plot")
+
+
+def _top_row(ax: Axes) -> int:
+    """The first row of its figure's grid that ax is in."""
+    spec = ax.get_subplotspec()
+    return 0 if spec is None else spec.rowspan.start
 
 
 def _title_over(ax: Axes, title: str) -> None:
@@ -110,10 +146,10 @@ def _projected(ax: Axes, projection: str) -> Axes:
         return ax
     fig, spec, box = ax.figure, ax.get_subplotspec(), ax.get_position()
     ax.remove()
-    return fig.add_subplot(spec, projection=projection) if spec else fig.add_axes(box, projection=projection)
+    return fig.add_subplot(spec, projection=projection) if spec else fig.add_axes(box.bounds, projection=projection)
 
 
-def _panels(name: str, out: object) -> np.ndarray:
+def _panels(name: str, out: object) -> AxesArray:
     """The axes a kind with several panels returned, as a flat array."""
     axs = np.asarray(out if out is not None else [], dtype=object).ravel()
     if not len(axs) or not all(isinstance(a, Axes) for a in axs):
@@ -121,20 +157,22 @@ def _panels(name: str, out: object) -> np.ndarray:
     return axs
 
 
-def _arrays(data: tuple, spec: str | Spec | None, by: ArrayLike | str | None,
-            facet: ArrayLike | str | None = None) -> tuple:
+def _arrays(given: tuple[Any, ...], spec: str | Spec | None, by: ArrayLike | str | None,
+            facet: ArrayLike | str | None = None) -> tuple[Any, ...]:
     """(x, y, z, spec, by, facet) from kx.plot's positional arguments: arrays, or a DataFrame and column names.
     by= and facet= may name columns; a table kind's table then leaves them out. Any dataframe narwhals reads
     (pandas, polars, pyarrow, ...) works; frames and series come back as narwhals objects."""
-    data = [wrap(d) for d in data]
+    data: list[Any] = [wrap(d) for d in given]
     by, facet = wrap(by), wrap(facet)
     df = data.pop(0) if data and isinstance(data[0], nw.DataFrame) else None
     last = data[-1] if data else None
     if isinstance(last, Spec) or (isinstance(last, str) and (df is None or last not in df.columns
                                                              or (spec is None and _table_spec(last)))):
-        if spec is not None:                    # a trailing string that is not a column is the spec
+        # a trailing string that is not a column is the spec
+        if spec is not None:
             raise TypeError(f"spec given twice ({data[-1]!r} and spec={spec!r})")
-        if df is not None and isinstance(last, str):    # not a spec either, but close to a column: a typo
+        # not a spec either, but close to a column: a typo
+        if df is not None and isinstance(last, str):
             try:
                 parse(data[-1])
             except ValueError:
@@ -144,11 +182,14 @@ def _arrays(data: tuple, spec: str | Spec | None, by: ArrayLike | str | None,
         spec = data.pop()
     table = KINDS[parse(spec or "line").kind].takes_table
     if table and df is None and len(data) == 1 and _history(data[0]) is not None:
-        df, data = wrap(pd.DataFrame(_history(data[0]))), []   # a dict or a Keras History: kx.plot(model.fit(), 'loss')
+        # a dict or a Keras History: kx.plot(model.fit(), 'loss')
+        df = wrap(pd.DataFrame(_history(data.pop())))
     elif table and df is None and len(data) == 1 and not isinstance(data[0], nw.Series) and np.ndim(data[0]) == 2:
-        df, data = wrap(pd.DataFrame(data[0])), []    # a 2-D array is a table with 0..n labels
+        # a 2-D array is a table with 0..n labels
+        df = wrap(pd.DataFrame(data.pop()))
     if df is not None:
-        if not data and table:                  # by= and facet= name columns: taken out of the table
+        # by= and facet= name columns: taken out of the table
+        if not data and table:
             named = [c for c in (by, facet) if isinstance(c, str)]
             by = _column(df, by) if isinstance(by, str) else by
             facet = _column(df, facet) if isinstance(facet, str) else facet
@@ -191,7 +232,7 @@ def _table_spec(text: str) -> bool:
         return False
 
 
-def _history(obj: object) -> dict | None:
+def _history(obj: object) -> dict[Any, Any] | None:
     """A dict of columns: obj itself, or its .history (a Keras History), so Keras need not be imported."""
     if isinstance(obj, dict):
         return obj
@@ -199,7 +240,7 @@ def _history(obj: object) -> dict | None:
     return history if isinstance(history, dict) else None
 
 
-def _column(df: nw.DataFrame, name: object) -> nw.Series:
+def _column(df: nw.DataFrame[Any], name: object) -> nw.Series[Any]:
     """The column called name, or an error naming the columns that are close."""
     if not isinstance(name, str):
         raise TypeError(f"after a DataFrame, give column names, not {type(name).__name__}")
@@ -221,21 +262,27 @@ def _common(ax: Axes, name: str, value_axis: str, flags: set[str]) -> None:
         elif value_axis == "x" and plt.rcParams["axes.grid.axis"] == "y":
             ax.grid(False, axis="y")
             ax.grid(True, axis="x")
-    if flags & {"leg", "legout"} and ax.get_legend_handles_labels()[0]:   # nothing labelled (scatter z): none
+    # no legend where nothing is labelled (scatter with a numeric z)
+    if flags & {"leg", "legout"} and ax.get_legend_handles_labels()[0]:
         old = ax.get_legend()
-        outside = "legout" in flags or (name == "area" and "norm" in flags)  # a 100% stack has no free corner
-        if old is None or outside:              # moving a kind's own legend keeps its title
-            ax.legend(title=old.get_title().get_text() if old else None, **(OUTSIDE if outside else {}))
+        # a 100% stack has no free corner
+        outside = "legout" in flags or (name == "area" and "norm" in flags)
+        # moving a kind's own legend keeps its title
+        if old is None or outside:
+            ax.legend(**options({"title": old.get_title().get_text() if old else None, **(OUTSIDE if outside else {})}))
     if flags & {"logx", "logxy"}: ax.set_xscale("log")
     if flags & {"logy", "logxy"}: ax.set_yscale("log")
     if "symlogy" in flags:        ax.set_yscale("symlog")
-    if "zero" in flags:                         # stretch the value axis to include 0
+    # stretch the value axis to include 0
+    if "zero" in flags:
         lo, hi = values.get_view_interval()
         (ax.set_xlim if value_axis == "x" else ax.set_ylim)(min(lo, 0), max(hi, 0))
     if "eq" in flags:    ax.set_aspect("equal")
     if "pct" in flags and not isinstance(values.get_major_formatter(), mpl.ticker.PercentFormatter):
-        values.set_major_formatter(mpl.ticker.PercentFormatter(1))  # 0.25 -> 25%; area-norm is already %
-    if "si" in flags:    values.set_major_formatter(mpl.ticker.EngFormatter(sep=""))   # 1500 -> 1.5k
+        # 0.25 -> 25%; area-norm is already %
+        values.set_major_formatter(mpl.ticker.PercentFormatter(1))
+    # 1500 -> 1.5k
+    if "si" in flags:    values.set_major_formatter(mpl.ticker.EngFormatter(sep=""))
     if "date" in flags:
         loc = mdates.AutoDateLocator()
         ax.xaxis.set_major_locator(loc)
@@ -243,7 +290,8 @@ def _common(ax: Axes, name: str, value_axis: str, flags: set[str]) -> None:
     if "wrap" in flags:
         for axis in (ax.xaxis, ax.yaxis):
             _wrap(axis)
-    if "rot" in flags:                          # rotation stays for ticks matplotlib adds later
+    # rotation stays for ticks matplotlib adds later
+    if "rot" in flags:
         ax.tick_params(axis="x", labelrotation=45)
         plt.setp(ax.get_xticklabels(), ha="right", rotation_mode="anchor")
 
@@ -253,9 +301,13 @@ def _wrap(axis: mpl.axis.Axis) -> None:
     def fill(text: str) -> str:
         return textwrap.fill(text, WRAP, break_long_words=False)
     old = axis.get_major_formatter()
-    if isinstance(old, StrCategoryFormatter):               # text plotted directly: matplotlib's categories
-        axis.set_major_formatter(mpl.ticker.FuncFormatter(lambda v, pos: fill(old(v, pos))))
-    elif isinstance(axis.get_major_locator(), mpl.ticker.FixedLocator):    # set_xticks(ticks, labels): stay fixed
+    # text plotted directly: matplotlib's categories
+    if isinstance(old, StrCategoryFormatter):
+        def broken(value: float, pos: int | None = None) -> str:
+            return fill(old(value, pos))
+        axis.set_major_formatter(mpl.ticker.FuncFormatter(broken))
+    elif isinstance(axis.get_major_locator(), mpl.ticker.FixedLocator):
+        # set_xticks(ticks, labels): stay fixed
         axis.set_ticks(axis.get_majorticklocs(), [fill(t.get_text()) for t in axis.get_majorticklabels()])
 
 
@@ -267,7 +319,7 @@ def _full_categories(v: Any) -> Any:
         return v
     if isinstance(v, nw.Series) and not v.implementation.is_pandas():
         if v.dtype == nw.String or v.dtype == nw.Categorical:
-            return v.cast(nw.Enum(categories(v)))
+            return v.cast(nw.Enum(categories(v) or []))
         return v
     if isinstance(v, nw.Series):
         return wrap(_full_categories(nw.to_native(v)))
@@ -291,7 +343,7 @@ def _rows(v: Any, mask: np.ndarray) -> Any:
     return np.asarray(v)[mask]
 
 
-def _axis_key(axis: mpl.axis.Axis) -> tuple | None:
+def _axis_key(axis: mpl.axis.Axis) -> tuple[Any, ...] | None:
     """What an axis shows: None for numbers (any panels can share it), the tick labels for categories."""
     if isinstance(axis.get_major_locator(), mpl.ticker.FixedLocator):
         return tuple(t.get_text() for t in axis.get_majorticklabels())
@@ -304,11 +356,13 @@ def _share(axs: list[Axes], which: str) -> None:
     """One range for an axis across the panels and the panels linked, when they all show the same thing."""
     axes = [getattr(a, f"{which}axis") for a in axs]
     if len({_axis_key(axis) for axis in axes}) > 1:
-        return                                  # different categories: sharing would mislabel them
+        # different categories: sharing would mislabel them
+        return
     get, put = f"get_{which}lim", f"set_{which}lim"
     limits = [getattr(a, get)() for a in axs]
     lo, hi = min(min(lim) for lim in limits), max(max(lim) for lim in limits)
-    flipped = limits[0][0] > limits[0][1]       # barh and images run top to bottom
+    # barh and images run top to bottom
+    flipped = limits[0][0] > limits[0][1]
     for a in axs:
         getattr(a, put)((hi, lo) if flipped else (lo, hi))
         if a is not axs[0]:
@@ -326,13 +380,13 @@ def _mappable(ax: Axes) -> ScalarMappable | None:
 def _one_colour_scale(axs: list[Axes]) -> None:
     """The colour kinds' panels on one scale, so a colour means the same value in each, and their colorbars
     replaced by one beside them all."""
-    found = [_mappable(a) for a in axs]
-    if any(m is None for m in found):
+    found = [m for a in axs if (m := _mappable(a)) is not None]
+    if len(found) < len(axs):
         return
     for m in found:
         m.autoscale_None()
-    lo = min(m.norm.vmin for m in found)
-    hi = max(m.norm.vmax for m in found)
+    limits: list[Any] = [m.get_clim() for m in found]
+    lo, hi = min(low for low, _ in limits), max(high for _, high in limits)
     for m in found:
         m.set_clim(lo, hi)
     bars = [m.colorbar for m in found if m.colorbar is not None]
@@ -344,8 +398,8 @@ def _one_colour_scale(axs: list[Axes]) -> None:
     axs[0].figure.colorbar(found[0], ax=list(axs), label=name).formatter = ticks
 
 
-def _facet(ax: Axes, kind: Any, x: Any, y: Any, z: Any, by: Any, facet: Any, flags: frozenset[str],
-           title: str | None, alone: bool, **kwargs: Any) -> np.ndarray:
+def _facet(ax: Axes, kind: Any, x: Any, y: Any, z: Any, by: Any, facet: Any, flags: set[str],
+           title: str | None, alone: bool, **kwargs: Any) -> AxesArray:
     """The kind drawn once per value of facet, in ax's place: up to 4 in a row, else 3 per row."""
     groups, masks = _levels(facet)
     n = len(x) if isinstance(x, (pd.DataFrame, nw.DataFrame)) else np.size(x) if np.ndim(x) == 1 else len(np.asarray(x))
@@ -355,11 +409,13 @@ def _facet(ax: Axes, kind: Any, x: Any, y: Any, z: Any, by: Any, facet: Any, fla
     cols = len(groups) if len(groups) <= 4 else 3
     rows = -(-len(groups) // cols)
     fig = ax.figure
-    if alone:                                   # a figure of its own: each panel the size of a single plot
+    # a figure of its own: each panel the size of a single plot
+    if alone and isinstance(fig, Figure):
         w, h = plt.rcParams["figure.figsize"]
         fig.set_size_inches(cols * w, rows * h)
         if not isinstance(fig.get_layout_engine(), ConstrainedLayoutEngine):
-            fig.set_layout_engine("constrained")    # room for the titles and one colorbar for all
+            # room for the titles and one colorbar for all
+            fig.set_layout_engine("constrained")
     axs = list(split(ax, rows, cols, projection=kind.projection))
     for a in axs[len(groups):]:
         a.remove()
@@ -379,6 +435,6 @@ def _facet(ax: Axes, kind: Any, x: Any, y: Any, z: Any, by: Any, facet: Any, fla
         fig.suptitle(title)
     elif title:
         _title_over(axs[0], title)
-    if "tight" in flags and not isinstance(fig.get_layout_engine(), ConstrainedLayoutEngine):
-        fig.tight_layout()
+    if "tight" in flags:
+        _tight(fig)
     return np.array(axs)

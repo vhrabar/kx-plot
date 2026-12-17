@@ -1,7 +1,7 @@
 API reference
 =============
 
-The data types in the signatures (``DataFrame``, ``Series``, ``Column``) are described in :doc:`data`.
+The data types in the signatures (``DataFrame``, ``Series``, ``Column``, ``AxesArray``) are described in :doc:`data`.
 
 Plotting
 --------
@@ -26,7 +26,7 @@ Themes, palettes and colormaps
 .. autofunction:: kx.use
 .. autofunction:: kx.context
 .. autofunction:: kx.register
-.. autofunction:: kx.styles
+.. autofunction:: kx.themes
 .. autofunction:: kx.palettes
 .. autofunction:: kx.palette
 .. autofunction:: kx.cmaps
@@ -38,6 +38,9 @@ Specs
 .. autofunction:: kx.parse
 .. autoclass:: kx.Spec
    :members: slug
+
+.. autoexception:: kx.SpecError
+.. autoexception:: kx.KxDeprecationWarning
 
 .. autofunction:: kx.grammar
 .. autofunction:: kx.source

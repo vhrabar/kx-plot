@@ -100,7 +100,7 @@ def render_ml(theme: str, out_dir: str) -> str:
     kx.plot(imp, "feature", "importance", "std", "imp", title="imp", ax=next(a))
     kx.plot(history, "loss-best", title="loss", ax=next(a))
     kx.plot(cv, "folds-paired", metric="AUC", title="folds", ax=next(a))
-    kx.plot(shap["values"], pd.DataFrame(shap["data"], columns=shap["features"]), "shap", title="shap", ax=next(a))
+    kx.plot(shap["values"], shap["data"], "shap", features=shap["features"], title="shap", ax=next(a))
     kx.plot(passengers, "age", "survived", "target-ann", title="target", ax=next(a))
     kx.plot(curves["size"], curves.filter(like="train_"), curves.filter(like="val_"), "lcurve", title="lcurve",
             ax=next(a))
@@ -128,7 +128,7 @@ def render_panels(theme: str, out_dir: str) -> str:
     kx.use(theme)
     a = iter(axs := kx.grid(6, cols=2, figsize=_cells(2, 3)))
     fig = axs[0].figure
-    kx.plot(embedding, "pair", by="label", cols=["x", "y", "size"], title="pair", ax=next(a))
+    kx.plot(embedding, "pair", by="label", columns=["x", "y", "size"], title="pair", ax=next(a))
     kx.plot(embedding.select_dtypes("number"), "cluster-corr", title="cluster-corr", ax=next(a))
     kx.plot(passengers, "pclass", "port", "crosstab-facet-ann", facet="sex", title="crosstab-facet", ax=next(a))
     kx.plot(passengers, "fare", spec="violin-sig-facet", by="pclass", facet="sex", title="violin-sig-facet",
@@ -178,7 +178,7 @@ def main(out_dir: str | None = None) -> None:
     """Render every sheet into out_dir, previews/ by default (a check renders into a temporary folder)."""
     out_dir = out_dir or os.path.join(_root, "previews")
     os.makedirs(out_dir, exist_ok=True)
-    for theme in kx.styles():
+    for theme in kx.themes():
         print(render(theme, out_dir))
         print(render_ml(theme, out_dir))
         print(render_panels(theme, out_dir))

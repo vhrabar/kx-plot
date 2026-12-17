@@ -221,12 +221,12 @@ def test_errbar_arrays_seed_and_n_boot() -> None:
 
 
 def test_errbar_sd_ann_and_one_value() -> None:
-    ax = kx.plot(X, Y, spec="errbar-sd-ann")
+    ax = kx.plot(X, Y, spec="errbar-std-ann")
     (m, lo, hi), _ = _errbars(ax)
     assert (lo, hi) == pytest.approx((m - X.std(ddof=1), m + X.std(ddof=1)))
     assert [t.get_text() for t in ax.texts] == [f"{X.mean():.3g}", f"{Y.mean():.3g}"]
-    assert ax.get_ylabel() == "mean ± sd"
-    for spec in ("errbar", "errbar-sd"):
+    assert ax.get_ylabel() == "mean ± std"
+    for spec in ("errbar", "errbar-std"):
         (m, lo, hi), = _errbars(kx.plot([4.0], spec=spec))
         assert m == lo == hi == 4
 
@@ -240,8 +240,8 @@ def test_errbar_sig_brackets_sit_above_the_intervals() -> None:
 
 
 def test_errbar_errors() -> None:
-    with pytest.raises(ValueError, match="sd does not use"):
-        kx.plot(X, spec="errbar-sd", n_boot=10)
+    with pytest.raises(ValueError, match="std does not use"):
+        kx.plot(X, spec="errbar-std", n_boot=10)
     with pytest.raises(ValueError, match="finite value"):
         kx.plot([np.nan], spec="errbar")
     with pytest.raises(ValueError, match="compares 2 or more"):
@@ -274,7 +274,7 @@ PARITY = {
     "violin by": lambda f: kx.plot(f(VALUES), "c", spec="violin-sig", by="h"),
     "strip by": lambda f: kx.plot(f(VALUES), "a", spec="strip-mean-ann", by="g"),
     "errbar sig": lambda f: kx.plot(f(VALUES), "a", spec="errbar-sig-ann", by="g", n_boot=50),
-    "errbar sd": lambda f: kx.plot(f(VALUES), "a", "b", "errbar-sd"),
+    "errbar std": lambda f: kx.plot(f(VALUES), "a", "b", "errbar-std"),
     "qq by": lambda f: kx.plot(f(VALUES), "a", spec="qq", by="h"),
     "box facet": lambda f: kx.plot(f(VALUES), "a", spec="box-facet", by="h", facet="size"),
     "hist facet": lambda f: kx.plot(f(VALUES), "a", spec="hist-facet", facet="g"),

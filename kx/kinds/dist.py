@@ -11,7 +11,7 @@ from numpy.typing import ArrayLike
 
 from .. import _stats
 from .._spec import kind
-from .._util import label
+from .._util import dot_size, label, options, same_length
 from .basic import _levels
 
 
@@ -34,11 +34,12 @@ def _split(x: ArrayLike, y: ArrayLike | None, z: ArrayLike | None,
     if y is not None or z is not None:
         raise ValueError("by= splits x into groups; pass only x, not y or z")
     xs, groups = np.asarray(x, dtype=float).ravel(), np.asarray(by, dtype=object).ravel()
-    if len(xs) != len(groups):
-        raise ValueError(f"by= has {len(groups)} values but x has {len(xs)}")
+    same_length(len(groups), len(xs), "by=", "x")
     names, masks = _levels(by)
     if pd.isna(groups).any():
         names, masks = names[:-1], masks[:-1]
+    if not names:
+        raise ValueError(f"by= ({label(by, 'by')}) has only missing values, so there is no group to draw")
     return [(_finite(xs[m]), n) for n, m in zip(names, masks, strict=True) if m.any()]
 
 
@@ -49,7 +50,10 @@ def _need(series: list[tuple[np.ndarray, str]], kind: str, distinct: int) -> Non
             raise ValueError(f"{kind} of {n!r} needs {what}")
 
 
-STATS = ("mean", "median", "ann")              # mark each series' mean / median; ann writes the value
+# mark each series' mean / median; ann writes the value
+STATS = {"mean": None, "median": None, "ann": "the value on each mean or median line"}
+# the flags of box, violin and strip, which have their values going up
+SUMMARY = {"mean": "a diamond at each mean", "ann": "the median (and with mean, the mean) as text"}
 
 
 def _check_stats(y: ArrayLike, z: ArrayLike | None, flags: set[str]) -> None:
@@ -71,14 +75,14 @@ def _vlines(ax: Axes, series: list[tuple[np.ndarray, str]], flags: set[str]) -> 
                             color=f"C{i}", fontsize="small")
 
 
-@kind("hist", flags=("stack", "norm", "cum", *STATS), needs_y=False, check=_check_stats)
-def hist(ax: Axes, x: ArrayLike, y: ArrayLike | None, z: ArrayLike | None, flags: set[str], **kw: Any) -> None:
-    """Up to three distributions x, y, z on the same 30 bins, overlaid.
-    stack = on top of each other, norm = density (area 1), cum = cumulative outlines (with norm: the CDF).
-    mean / median = dashed / dotted line at each series' mean / median, ann = with its value.
-    kw: ax.hist; bins= (a count, edges or a numpy rule like 'auto') replaces the 30 shared bins."""
+@kind("hist", flags={"stack": None, "norm": "density: each series has area 1", "cum": None, **STATS},
+      keywords={"bins": "a count, edges or a numpy rule such as 'auto', shared by the series"}, needs_y=False,
+      check=_check_stats)
+def hist(ax: Axes, x: ArrayLike, y: ArrayLike | None, z: ArrayLike | None, flags: set[str],
+         bins: int | str | ArrayLike = 30, **kw: Any) -> None:
+    """Up to three distributions x, y, z on the same bins, overlaid. kw: ax.hist."""
     series = _series(x, y, z)
-    edges = np.histogram_bin_edges(np.concatenate([v for v, _ in series]), bins=kw.pop("bins", 30))
+    edges = np.histogram_bin_edges(np.concatenate([v for v, _ in series]), bins=bins)
     _hist(ax, series, edges, flags, **kw)
     _vlines(ax, series, flags)
 
@@ -87,12 +91,14 @@ def _hist(ax: Axes, series: list[tuple[np.ndarray, str]], edges: np.ndarray, fla
     """Every series on the same edges: overlaid, or stack / norm / cum as in hist."""
     values, names = [v for v, _ in series], [n for _, n in series]
     if "stack" in flags:
-        ax.hist(values, edges, **{"histtype": "barstacked", "label": names,
-                                  "density": "norm" in flags, "cumulative": "cum" in flags, **kw})
-    else:                                       # overlaid cumulative fills hide each other: outlines instead
+        ax.hist(values, edges.tolist(), **options({"histtype": "barstacked", "label": names,
+                                          "density": "norm" in flags, "cumulative": "cum" in flags, **kw}))
+    else:
+        # overlaid cumulative fills hide each other: outlines instead
         look = {"histtype": "step", "linewidth": 1.5} if "cum" in flags else {"alpha": 0.6}
         for v, n in zip(values, names, strict=True):
-            ax.hist(v, edges, **{"label": n, "density": "norm" in flags, "cumulative": "cum" in flags, **look, **kw})
+            ax.hist(v, edges.tolist(), **options({"label": n, "density": "norm" in flags, "cumulative": "cum" in flags,
+                                         **look, **kw}))
 
 
 def density(v: np.ndarray, grid: np.ndarray, bw: float) -> np.ndarray:
@@ -128,7 +134,7 @@ def kde(ax: Axes, x: ArrayLike, y: ArrayLike | None, z: ArrayLike | None, flags:
     _need(series, "kde", 2)
     grid, curves = _densities(series)
     for (_, n), d in zip(series, curves, strict=True):
-        ln, = ax.plot(grid, d, **{"label": n, **kw})
+        ln, = ax.plot(grid, d, **options({"label": n, **kw}))
         ax.fill_between(grid, d, color=ln.get_color(), alpha=0.15, linewidth=0)
     ax.set_ylim(bottom=0)
     _vlines(ax, series, flags)
@@ -136,24 +142,25 @@ def kde(ax: Axes, x: ArrayLike, y: ArrayLike | None, z: ArrayLike | None, flags:
         ax.legend(title=label(by, "by"))
 
 
-@kind("ridge", flags=("mean", "median"), needs_y=False, takes_by=True)
+@kind("ridge", flags={"mean": "a dashed mark under each curve at its mean",
+                      "median": "a dotted mark under each curve at its median"}, keywords=("overlap",), needs_y=False,
+      takes_by=True)
 def ridge(ax: Axes, x: ArrayLike, y: ArrayLike | None, z: ArrayLike | None, flags: set[str],
-          by: ArrayLike | None = None, **kw: Any) -> None:
+          by: ArrayLike | None = None, overlap: float = 1.5, **kw: Any) -> None:
     """Density curves of x, y, z stacked top to bottom, each on its own baseline (a ridgeline).
     by= splits x into one ridge per group. All ridges share one height scale, so they compare like kde.
-    mean / median = a dashed / dotted mark under each curve.
-    kw: the curves (ax.plot); overlap= is the tallest ridge's height in rows, 1.5 by default."""
+    kw: the curves (ax.plot)."""
     series = _split(x, y, z, by)
     _need(series, "ridge", 2)
-    overlap = kw.pop("overlap", 1.5)
     grid, curves = _densities(series)
     scale = overlap / max(d.max() for d in curves)
     ink = plt.rcParams["text.color"]
     for i, ((v, n), d) in enumerate(zip(series, curves, strict=True)):
-        base = len(series) - 1 - i              # first series on top; lower ridges drawn in front
+        # first series on top; lower ridges drawn in front
+        base = len(series) - 1 - i
         top = base + d * scale
         ax.fill_between(grid, base, top, color=f"C{i}", alpha=0.7, linewidth=0, zorder=2 * i + 1)
-        ax.plot(grid, top, **{"color": f"C{i}", "label": n, "zorder": 2 * i + 2, **kw})
+        ax.plot(grid, top, **options({"color": f"C{i}", "label": n, "zorder": 2 * i + 2, **kw}))
         for stat, fn, style in (("mean", np.mean, "--"), ("median", np.median, ":")):
             if stat in flags:
                 at = fn(v)
@@ -174,7 +181,7 @@ def ecdf(ax: Axes, x: ArrayLike, y: ArrayLike | None, z: ArrayLike | None, flags
     _need(series, "ecdf", 1)
     for v, n in series:
         v = np.sort(v)
-        ax.step(np.r_[v[0], v], np.arange(len(v) + 1) / len(v), **{"where": "post", "label": n, **kw})
+        ax.step(np.r_[v[0], v], np.arange(len(v) + 1) / len(v), **options({"where": "post", "label": n, **kw}))
     ax.set_ylim(0, 1.02)
     _vlines(ax, series, flags)
     if by is not None:
@@ -198,7 +205,8 @@ def _per_group(ax: Axes, series: list[tuple[np.ndarray, str]], flags: set[str], 
             ax.annotate(text, (p + 0.3, np.median(v)), va="center", color=ink, fontsize="small")
 
 
-SIG_PAIRS = 6                                    # sig: brackets for every pair up to this many groups
+# sig: brackets for every pair up to this many groups
+SIG_PAIRS = 6
 STARS = ((0.001, "***"), (0.01, "**"), (0.05, "*"))
 
 
@@ -222,13 +230,15 @@ def _significance(ax: Axes, series: list[tuple[np.ndarray, str]], flags: set[str
     _, p_all = _stats.kruskal(*values)
     low, high = span or (min(v.min() for v in values), max(v.max() for v in values))
     step = 0.08 * ((high - low) or 1)
-    rows: list[list[tuple[int, int]]] = []      # brackets already placed on each level
+    # brackets already placed on each level
+    rows: list[list[tuple[int, int]]] = []
     if len(values) <= SIG_PAIRS:
         pairs = [(i, j) for i in range(len(values)) for j in range(i + 1, len(values))]
         adjusted = _stats.holm([_stats.mannwhitney(values[i], values[j])[1] for i, j in pairs])
         found = sorted(((j - i, i, j, p) for (i, j), p in zip(pairs, adjusted, strict=True) if p < 0.05))
         ink = plt.rcParams["text.color"]
-        for _, i, j, p in found:                # short spans first, each on the lowest level it fits
+        # short spans first, each on the lowest level it fits
+        for _, i, j, p in found:
             level = next((n for n, row in enumerate(rows) if all(j < a or b < i for a, b in row)), len(rows))
             if level == len(rows):
                 rows.append([])
@@ -238,44 +248,44 @@ def _significance(ax: Axes, series: list[tuple[np.ndarray, str]], flags: set[str
                     marker="")
             text = _p(p) if "ann" in flags else next(mark for limit, mark in STARS if p < limit)
             ax.text((i + j) / 2 + 1, y, text, ha="center", va="bottom", color=ink, fontsize="small")
-    ax.set_ylim(top=high + (len(rows) + 2) * step)    # room for the brackets and the note above them
+    # room for the brackets and the note above them
+    ax.set_ylim(top=high + (len(rows) + 2) * step)
     ax.text(0.02, 0.98, f"Kruskal-Wallis {_p(p_all)}", transform=ax.transAxes, ha="left", va="top",
             fontsize="small", color=plt.rcParams["text.color"])
 
 
-@kind("box", flags=("mean", "ann", "sig"), needs_y=False, takes_by=True, check=_check_sig)
+@kind("box", flags={**SUMMARY, "sig": None}, needs_y=False, takes_by=True, check=_check_sig)
 def box(ax: Axes, x: ArrayLike, y: ArrayLike | None, z: ArrayLike | None, flags: set[str],
         by: ArrayLike | None = None, **kw: Any) -> None:
     """Box plots of x, y, z side by side: median, quartile box, whiskers to 1.5 IQR, outliers as points.
-    by= splits x into one box per group. mean = a diamond at the mean, ann = the median (and mean) as text.
-    sig = Kruskal-Wallis p in the corner and brackets with stars over the pairs that differ (ann: their p).
-    kw: ax.boxplot, e.g. showfliers=False, widths=0.3."""
+    by= splits x into one box per group. kw: ax.boxplot, e.g. showfliers=False, widths=0.3."""
     series = _split(x, y, z, by)
     _need(series, "box", 1)
-    ink = plt.rcParams["text.color"]           # whiskers and medians in the theme's ink, not black on dark
+    # whiskers and medians in the theme's ink, not black on dark
+    ink = plt.rcParams["text.color"]
     line = {"color": ink}
-    parts = ax.boxplot([v for v, _ in series], **{"patch_artist": True, "boxprops": {"edgecolor": ink},
-                                                  "medianprops": line, "whiskerprops": line, "capprops": line,
-                                                  "flierprops": {"markeredgecolor": ink}, **kw})
+    parts = ax.boxplot([v for v, _ in series], **options({"patch_artist": True, "boxprops": {"edgecolor": ink},
+                                                          "medianprops": line, "whiskerprops": line, "capprops": line,
+                                                          "flierprops": {"markeredgecolor": ink}, **kw}))
     for i, patch in enumerate(parts["boxes"]):
-        patch.set_facecolor((*mpl.colors.to_rgb(f"C{i}"), 0.7))      # alpha on the fill only, edge stays solid
+        # alpha on the fill only, edge stays solid
+        patch.set_facecolor((*mpl.colors.to_rgb(f"C{i}"), 0.7))
     _per_group(ax, series, flags, by)
     if "sig" in flags:
         _significance(ax, series, flags)
 
 
-@kind("violin", flags=("mean", "ann", "sig"), needs_y=False, takes_by=True, check=_check_sig)
+@kind("violin", flags={**SUMMARY, "sig": None}, needs_y=False, takes_by=True, check=_check_sig)
 def violin(ax: Axes, x: ArrayLike, y: ArrayLike | None, z: ArrayLike | None, flags: set[str],
            by: ArrayLike | None = None, **kw: Any) -> None:
     """Violin plots of x, y, z side by side: a mirrored KDE with the median and quartiles marked.
-    by= splits x into one violin per group. mean = a diamond at the mean, ann = the median (and mean) as text.
-    sig = Kruskal-Wallis p in the corner and brackets with stars over the pairs that differ (ann: their p).
-    kw: ax.violinplot, e.g. widths=0.5."""
+    by= splits x into one violin per group. kw: ax.violinplot, e.g. widths=0.5."""
     series = _split(x, y, z, by)
     _need(series, "violin", 2)
     values = [v for v, _ in series]
-    parts = ax.violinplot(values, **{"showextrema": False, **kw})
-    for i, body in enumerate(parts["bodies"]):
+    parts = ax.violinplot(values, **options({"showextrema": False, **kw}))
+    bodies: Any = parts["bodies"]
+    for i, body in enumerate(bodies):
         body.set(facecolor=f"C{i}", edgecolor=f"C{i}", alpha=0.6)
     pos = np.arange(1, len(values) + 1)
     q1, med, q3 = np.array([np.percentile(v, [25, 50, 75]) for v in values]).T
@@ -287,50 +297,49 @@ def violin(ax: Axes, x: ArrayLike, y: ArrayLike | None, z: ArrayLike | None, fla
         _significance(ax, series, flags)
 
 
-@kind("strip", flags=("mean", "ann"), needs_y=False, takes_by=True)
+@kind("strip", flags=SUMMARY, keywords=("jitter",), needs_y=False, takes_by=True)
 def strip(ax: Axes, x: ArrayLike, y: ArrayLike | None, z: ArrayLike | None, flags: set[str],
-          by: ArrayLike | None = None, **kw: Any) -> None:
+          by: ArrayLike | None = None, jitter: float = 0.15, **kw: Any) -> None:
     """Every value as a point, one column per x, y, z, jittered sideways so ties stay visible.
-    by= splits x into one column per group. mean = a diamond at the mean, ann = the median (and mean) as text.
-    kw: ax.scatter; jitter= is the half-width of the sideways spread, 0.15 by default."""
+    by= splits x into one column per group. kw: ax.scatter."""
     series = _split(x, y, z, by)
     _need(series, "strip", 1)
-    jitter = kw.pop("jitter", 0.15)
-    rng = np.random.default_rng(0)              # the same data always gets the same picture
-    size = 0.5 * plt.rcParams["lines.markersize"] ** 2
+    # the same data always gets the same picture
+    rng = np.random.default_rng(0)
+    size = dot_size()
     for i, (v, n) in enumerate(series):
         ax.scatter(i + 1 + rng.uniform(-jitter, jitter, len(v)), v,
-                   **{"s": size, "color": f"C{i}", "alpha": 0.6, "linewidth": 0, "label": n, **kw})
+                   **options({"s": size, "color": f"C{i}", "alpha": 0.6, "linewidth": 0, "label": n, **kw}))
     _per_group(ax, series, flags, by)
 
 
-@kind("errbar", flags=("ann", "sig", "sd"), needs_y=False, takes_by=True, check=_check_sig)
+@kind("errbar", flags={"ann": "the mean beside each dot", "sig": None,
+                       "std": "the mean ± one standard deviation instead of the bootstrap interval"},
+      keywords=("n_boot", "seed"), needs_y=False, takes_by=True, check=_check_sig)
 def errbar(ax: Axes, x: ArrayLike, y: ArrayLike | None, z: ArrayLike | None, flags: set[str],
            by: ArrayLike | None = None, n_boot: int | None = None, seed: int | None = None, **kw: Any) -> None:
-    """The mean of x, y, z (or of each by= group) as a dot, with its bootstrap 95% interval as a line with caps
-    (n_boot= resamples, 1000; seed=, 0). sd = mean ± one standard deviation instead, no bootstrap.
-    ann = the mean beside each dot, sig = Kruskal-Wallis p and pairwise stars as for box. kw: ax.errorbar."""
-    if "sd" in flags and (n_boot is not None or seed is not None):
-        raise ValueError("n_boot= and seed= set the bootstrap, which sd does not use")
+    """The mean of x, y, z (or of each by= group) as a dot, with its bootstrap 95% interval as a line with caps.
+    kw: ax.errorbar."""
+    n_boot, seed = _stats.boot_args(n_boot, seed, ", which std does not use" if "std" in flags else "")
     series = _split(x, y, z, by)
     _need(series, "errbar", 1)
     means = np.array([v.mean() for v, _ in series])
-    if "sd" in flags:                           # one value has no spread: a dot without a line
-        sd = np.array([v.std(ddof=1) if len(v) > 1 else 0.0 for v, _ in series])
-        lo, hi = means - sd, means + sd
+    # one value has no spread: a dot without a line
+    if "std" in flags:
+        std = np.array([v.std(ddof=1) if len(v) > 1 else 0.0 for v, _ in series])
+        lo, hi = means - std, means + std
     else:
-        lo, hi = np.array([_stats.bootstrap(v, 1000 if n_boot is None else n_boot, seed or 0)
-                           for v, _ in series]).T
+        lo, hi = _stats.intervals([v for v, _ in series], n_boot, seed)
     pos = np.arange(1, len(series) + 1)
     for i, (p, m, (_, n)) in enumerate(zip(pos, means, series, strict=True)):
         ax.errorbar(p, m, yerr=[[m - lo[i]], [hi[i] - m]],
-                    **{"fmt": "o", "color": f"C{i}", "capsize": 4, "elinewidth": 1.5, "label": n, **kw})
+                    **options({"fmt": "o", "color": f"C{i}", "capsize": 4, "elinewidth": 1.5, "label": n, **kw}))
         if "ann" in flags:
             ax.annotate(f"{m:.3g}", (p, m), xytext=(6, 0), textcoords="offset points", va="center",
                         color=plt.rcParams["text.color"], fontsize="small")
     _per_group(ax, series, set(), by)
     ax.set_xlim(0.5, len(series) + 0.5)
-    what = "mean ± sd" if "sd" in flags else "mean ± 95% CI"
+    what = "mean ± std" if "std" in flags else "mean ± 95% CI"
     ax.set_ylabel(f"{label(x, 'x')}, {what}" if by is not None else what)
     if "sig" in flags:
         _significance(ax, series, flags, (float(lo.min()), float(hi.max())))
@@ -345,20 +354,21 @@ def qq(ax: Axes, x: ArrayLike, y: ArrayLike | None, z: ArrayLike | None, flags: 
     by= splits x into one series per group. kw: the points (ax.scatter)."""
     series = _split(x, y, z, by)
     _need(series, "qq", 2)
-    size = 0.5 * plt.rcParams["lines.markersize"] ** 2
+    size = dot_size()
     normal = NormalDist()
     z1, z3 = normal.inv_cdf(0.25), normal.inv_cdf(0.75)
     for i, (v, n) in enumerate(series):
         v = np.sort(v)
         theory = np.array([normal.inv_cdf((k - 0.5) / len(v)) for k in range(1, len(v) + 1)])
-        ax.scatter(theory, v, **{"s": size, "color": f"C{i}", "label": n, "zorder": 3, **kw})
+        ax.scatter(theory, v, **options({"s": size, "color": f"C{i}", "label": n, "zorder": 3, **kw}))
         q1, q3 = np.percentile(v, [25, 75])
         slope = (q3 - q1) / (z3 - z1)
         ends = theory[[0, -1]]
         ax.plot(ends, q1 + slope * (ends - z1), color=f"C{i}", linestyle="--", linewidth=1.2)
     lo, hi = min(v.min() for v, _ in series), max(v.max() for v, _ in series)
     pad = 0.05 * (hi - lo)
-    ax.set_ylim(lo - pad, hi + pad)             # fit the points; a steep reference line runs off the edge
+    # fit the points; a steep reference line runs off the edge
+    ax.set_ylim(lo - pad, hi + pad)
     ax.set_xlabel("normal quantiles")
     ax.set_ylabel("sample quantiles")
     if by is not None:

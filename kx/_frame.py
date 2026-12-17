@@ -17,13 +17,13 @@ def wrap(obj: Any) -> Any:
     return found
 
 
-def column(v: Any) -> nw.Series:
+def column(v: Any) -> nw.Series[Any]:
     """v as a narwhals Series: a Series of any backend as it is, anything else 1-D (an array, a list) as a pandas
     Series that kx builds for itself, so a helper reads every input the same way."""
     found = wrap(v)
     if isinstance(found, nw.Series):
         return found
-    return nw.from_native(pd.Series(np.asarray(v).ravel()), series_only=True)
+    return wrap(pd.Series(np.asarray(v).ravel()))
 
 
 def name(v: Any) -> Any:

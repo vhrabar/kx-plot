@@ -1,0 +1,1722 @@
+{
+ "names": [
+  "KxDeprecationWarning",
+  "Spec",
+  "SpecError",
+  "__version__",
+  "cmaps",
+  "context",
+  "cramers",
+  "datasets",
+  "embed",
+  "evaluate",
+  "grammar",
+  "grid",
+  "load",
+  "missing",
+  "overview",
+  "palette",
+  "palettes",
+  "parse",
+  "plot",
+  "pr_ap",
+  "register",
+  "roc_auc",
+  "save",
+  "show",
+  "source",
+  "themes",
+  "typing",
+  "use"
+ ],
+ "moved": {
+  "BREWER_CMAPS": "cmaps",
+  "BUILTIN_CMAPS": "cmaps",
+  "VENDORED_CMAPS": "cmaps",
+  "styles": "themes"
+ },
+ "functions": {
+  "cmaps": {
+   "parameters": {},
+   "returns": "list[str]",
+   "renamed": {}
+  },
+  "context": {
+   "parameters": {
+    "theme": {
+     "kind": "POSITIONAL_OR_KEYWORD",
+     "position": 0,
+     "default": "'dark'"
+    },
+    "palette": {
+     "kind": "POSITIONAL_OR_KEYWORD",
+     "position": 1,
+     "default": "None"
+    },
+    "cmap": {
+     "kind": "POSITIONAL_OR_KEYWORD",
+     "position": 2,
+     "default": "None"
+    },
+    "rc": {
+     "kind": "VAR_KEYWORD"
+    }
+   },
+   "returns": "Generator[None]",
+   "renamed": {
+    "name": "theme"
+   }
+  },
+  "cramers": {
+   "parameters": {
+    "df": {
+     "kind": "POSITIONAL_OR_KEYWORD",
+     "position": 0
+    },
+    "columns": {
+     "kind": "POSITIONAL_OR_KEYWORD",
+     "position": 1,
+     "default": "None"
+    },
+    "spec": {
+     "kind": "POSITIONAL_OR_KEYWORD",
+     "position": 2,
+     "default": "''"
+    },
+    "cluster": {
+     "kind": "POSITIONAL_OR_KEYWORD",
+     "position": 3,
+     "default": "False"
+    },
+    "plot": {
+     "kind": "POSITIONAL_OR_KEYWORD",
+     "position": 4,
+     "default": "True"
+    },
+    "kw": {
+     "kind": "VAR_KEYWORD"
+    }
+   },
+   "returns": "Axes | pd.DataFrame",
+   "renamed": {
+    "cols": "columns"
+   }
+  },
+  "datasets": {
+   "parameters": {},
+   "returns": "list[DatasetName]",
+   "renamed": {}
+  },
+  "embed": {
+   "parameters": {
+    "data": {
+     "kind": "POSITIONAL_OR_KEYWORD",
+     "position": 0
+    },
+    "method": {
+     "kind": "POSITIONAL_OR_KEYWORD",
+     "position": 1,
+     "default": "'pca'"
+    },
+    "by": {
+     "kind": "POSITIONAL_OR_KEYWORD",
+     "position": 2,
+     "default": "None"
+    },
+    "spec": {
+     "kind": "POSITIONAL_OR_KEYWORD",
+     "position": 3,
+     "default": "''"
+    },
+    "seed": {
+     "kind": "POSITIONAL_OR_KEYWORD",
+     "position": 4,
+     "default": "0"
+    },
+    "ax": {
+     "kind": "POSITIONAL_OR_KEYWORD",
+     "position": 5,
+     "default": "None"
+    },
+    "title": {
+     "kind": "POSITIONAL_OR_KEYWORD",
+     "position": 6,
+     "default": "None"
+    },
+    "kw": {
+     "kind": "VAR_KEYWORD"
+    }
+   },
+   "returns": "Axes",
+   "renamed": {}
+  },
+  "evaluate": {
+   "parameters": {
+    "y_true": {
+     "kind": "POSITIONAL_OR_KEYWORD",
+     "position": 0
+    },
+    "scores": {
+     "kind": "VAR_POSITIONAL"
+    },
+    "spec": {
+     "kind": "KEYWORD_ONLY",
+     "default": "''"
+    },
+    "pos": {
+     "kind": "KEYWORD_ONLY",
+     "default": "None"
+    },
+    "kw": {
+     "kind": "VAR_KEYWORD"
+    }
+   },
+   "returns": "AxesArray",
+   "renamed": {}
+  },
+  "grammar": {
+   "parameters": {
+    "kind": {
+     "kind": "POSITIONAL_OR_KEYWORD",
+     "position": 0,
+     "default": "None"
+    }
+   },
+   "returns": "None",
+   "renamed": {}
+  },
+  "grid": {
+   "parameters": {
+    "n": {
+     "kind": "POSITIONAL_OR_KEYWORD",
+     "position": 0
+    },
+    "cols": {
+     "kind": "POSITIONAL_OR_KEYWORD",
+     "position": 1,
+     "default": "3"
+    },
+    "kw": {
+     "kind": "VAR_KEYWORD"
+    }
+   },
+   "returns": "AxesArray",
+   "renamed": {}
+  },
+  "load": {
+   "parameters": {
+    "name": {
+     "kind": "POSITIONAL_OR_KEYWORD",
+     "position": 0
+    },
+    "backend": {
+     "kind": "POSITIONAL_OR_KEYWORD",
+     "position": 1,
+     "default": "'pandas'"
+    }
+   },
+   "returns": "DataFrame | dict[str, np.ndarray]",
+   "renamed": {}
+  },
+  "missing": {
+   "parameters": {
+    "df": {
+     "kind": "POSITIONAL_OR_KEYWORD",
+     "position": 0
+    },
+    "spec": {
+     "kind": "POSITIONAL_OR_KEYWORD",
+     "position": 1,
+     "default": "''"
+    },
+    "kw": {
+     "kind": "VAR_KEYWORD"
+    }
+   },
+   "returns": "Axes | AxesArray",
+   "renamed": {}
+  },
+  "overview": {
+   "parameters": {
+    "df": {
+     "kind": "POSITIONAL_OR_KEYWORD",
+     "position": 0
+    },
+    "target": {
+     "kind": "POSITIONAL_OR_KEYWORD",
+     "position": 1,
+     "default": "None"
+    },
+    "spec": {
+     "kind": "POSITIONAL_OR_KEYWORD",
+     "position": 2,
+     "default": "''"
+    },
+    "top": {
+     "kind": "POSITIONAL_OR_KEYWORD",
+     "position": 3,
+     "default": "12"
+    },
+    "kw": {
+     "kind": "VAR_KEYWORD"
+    }
+   },
+   "returns": "AxesArray",
+   "renamed": {}
+  },
+  "palette": {
+   "parameters": {
+    "name": {
+     "kind": "POSITIONAL_OR_KEYWORD",
+     "position": 0
+    }
+   },
+   "returns": "list[str]",
+   "renamed": {}
+  },
+  "palettes": {
+   "parameters": {},
+   "returns": "list[str]",
+   "renamed": {}
+  },
+  "parse": {
+   "parameters": {
+    "spec": {
+     "kind": "POSITIONAL_OR_KEYWORD",
+     "position": 0
+    }
+   },
+   "returns": "Spec",
+   "renamed": {}
+  },
+  "plot": {
+   "parameters": {
+    "data": {
+     "kind": "VAR_POSITIONAL"
+    },
+    "spec": {
+     "kind": "KEYWORD_ONLY",
+     "default": "None"
+    },
+    "title": {
+     "kind": "KEYWORD_ONLY",
+     "default": "None"
+    },
+    "ax": {
+     "kind": "KEYWORD_ONLY",
+     "default": "None"
+    },
+    "by": {
+     "kind": "KEYWORD_ONLY",
+     "default": "None"
+    },
+    "facet": {
+     "kind": "KEYWORD_ONLY",
+     "default": "None"
+    },
+    "kwargs": {
+     "kind": "VAR_KEYWORD"
+    }
+   },
+   "returns": "Axes | AxesArray",
+   "renamed": {}
+  },
+  "pr_ap": {
+   "parameters": {
+    "y_true": {
+     "kind": "POSITIONAL_OR_KEYWORD",
+     "position": 0
+    },
+    "score": {
+     "kind": "POSITIONAL_OR_KEYWORD",
+     "position": 1
+    },
+    "pos": {
+     "kind": "POSITIONAL_OR_KEYWORD",
+     "position": 2,
+     "default": "None"
+    }
+   },
+   "returns": "float",
+   "renamed": {}
+  },
+  "register": {
+   "parameters": {
+    "name": {
+     "kind": "POSITIONAL_OR_KEYWORD",
+     "position": 0
+    },
+    "colors": {
+     "kind": "POSITIONAL_OR_KEYWORD",
+     "position": 1
+    },
+    "cmap": {
+     "kind": "POSITIONAL_OR_KEYWORD",
+     "position": 2,
+     "default": "False"
+    }
+   },
+   "returns": "None",
+   "renamed": {}
+  },
+  "roc_auc": {
+   "parameters": {
+    "y_true": {
+     "kind": "POSITIONAL_OR_KEYWORD",
+     "position": 0
+    },
+    "score": {
+     "kind": "POSITIONAL_OR_KEYWORD",
+     "position": 1
+    },
+    "pos": {
+     "kind": "POSITIONAL_OR_KEYWORD",
+     "position": 2,
+     "default": "None"
+    }
+   },
+   "returns": "float",
+   "renamed": {}
+  },
+  "save": {
+   "parameters": {
+    "name": {
+     "kind": "POSITIONAL_OR_KEYWORD",
+     "position": 0
+    },
+    "fig": {
+     "kind": "POSITIONAL_OR_KEYWORD",
+     "position": 1,
+     "default": "None"
+    },
+    "kw": {
+     "kind": "VAR_KEYWORD"
+    }
+   },
+   "returns": "str",
+   "renamed": {}
+  },
+  "show": {
+   "parameters": {
+    "theme": {
+     "kind": "POSITIONAL_OR_KEYWORD",
+     "position": 0
+    }
+   },
+   "returns": "None",
+   "renamed": {
+    "name": "theme"
+   }
+  },
+  "source": {
+   "parameters": {
+    "kind": {
+     "kind": "POSITIONAL_OR_KEYWORD",
+     "position": 0,
+     "default": "None"
+    }
+   },
+   "returns": "None",
+   "renamed": {}
+  },
+  "themes": {
+   "parameters": {},
+   "returns": "list[str]",
+   "renamed": {}
+  },
+  "use": {
+   "parameters": {
+    "theme": {
+     "kind": "POSITIONAL_OR_KEYWORD",
+     "position": 0,
+     "default": "'dark'"
+    },
+    "palette": {
+     "kind": "POSITIONAL_OR_KEYWORD",
+     "position": 1,
+     "default": "None"
+    },
+    "cmap": {
+     "kind": "POSITIONAL_OR_KEYWORD",
+     "position": 2,
+     "default": "None"
+    },
+    "rc": {
+     "kind": "VAR_KEYWORD"
+    }
+   },
+   "returns": "None",
+   "renamed": {
+    "name": "theme"
+   }
+  }
+ },
+ "Spec": [
+  "kind",
+  "theme",
+  "flags",
+  "slug"
+ ],
+ "SpecError": [
+  "problems",
+  "spec"
+ ],
+ "Problem": [
+  "code",
+  "token",
+  "start",
+  "end",
+  "message",
+  "hints"
+ ],
+ "problem codes": [
+  "deprecated",
+  "empty",
+  "exclusive",
+  "two-kinds",
+  "two-themes",
+  "unknown",
+  "wrong-kind"
+ ],
+ "typing": [
+  "ArraysName",
+  "AxesArray",
+  "CmapName",
+  "Column",
+  "DataFrame",
+  "DatasetName",
+  "KindName",
+  "PaletteName",
+  "Series",
+  "TableName",
+  "ThemeName"
+ ],
+ "kinds": {
+  "acf": {
+   "flags": [
+    "partial"
+   ],
+   "keywords": {
+    "lags": "None"
+   },
+   "renamed": {},
+   "traits": {
+    "needs_y": false,
+    "takes_by": false,
+    "takes_table": false,
+    "value_axis": "y",
+    "panels": false,
+    "projection": null
+   }
+  },
+  "area": {
+   "flags": [
+    "date",
+    "endlab",
+    "mk",
+    "norm",
+    "stack"
+   ],
+   "keywords": {},
+   "renamed": {},
+   "traits": {
+    "needs_y": true,
+    "takes_by": false,
+    "takes_table": false,
+    "value_axis": "y",
+    "panels": false,
+    "projection": null
+   }
+  },
+  "band": {
+   "flags": [
+    "date",
+    "endlab",
+    "mk"
+   ],
+   "keywords": {},
+   "renamed": {},
+   "traits": {
+    "needs_y": true,
+    "takes_by": false,
+    "takes_table": false,
+    "value_axis": "y",
+    "panels": false,
+    "projection": null
+   }
+  },
+  "bar": {
+   "flags": [
+    "ann",
+    "ci",
+    "sort",
+    "stack"
+   ],
+   "keywords": {
+    "n_boot": "None",
+    "seed": "None"
+   },
+   "renamed": {},
+   "traits": {
+    "needs_y": true,
+    "takes_by": false,
+    "takes_table": false,
+    "value_axis": "y",
+    "panels": false,
+    "projection": null
+   }
+  },
+  "barh": {
+   "flags": [
+    "ann",
+    "ci",
+    "sort",
+    "stack"
+   ],
+   "keywords": {
+    "n_boot": "None",
+    "seed": "None"
+   },
+   "renamed": {},
+   "traits": {
+    "needs_y": true,
+    "takes_by": false,
+    "takes_table": false,
+    "value_axis": "x",
+    "panels": false,
+    "projection": null
+   }
+  },
+  "box": {
+   "flags": [
+    "ann",
+    "mean",
+    "sig"
+   ],
+   "keywords": {},
+   "renamed": {},
+   "traits": {
+    "needs_y": false,
+    "takes_by": true,
+    "takes_table": false,
+    "value_axis": "y",
+    "panels": false,
+    "projection": null
+   }
+  },
+  "calendar": {
+   "flags": [
+    "logc",
+    "nocb",
+    "sum",
+    "sym"
+   ],
+   "keywords": {},
+   "renamed": {},
+   "traits": {
+    "needs_y": true,
+    "takes_by": false,
+    "takes_table": false,
+    "value_axis": "y",
+    "panels": true,
+    "projection": null
+   }
+  },
+  "calib": {
+   "flags": [],
+   "keywords": {
+    "bins": "10",
+    "pos": "None"
+   },
+   "renamed": {},
+   "traits": {
+    "needs_y": true,
+    "takes_by": false,
+    "takes_table": false,
+    "value_axis": "y",
+    "panels": false,
+    "projection": null
+   }
+  },
+  "cluster": {
+   "flags": [
+    "ann",
+    "corr",
+    "logc",
+    "nocb",
+    "sym"
+   ],
+   "keywords": {
+    "method": "'average'"
+   },
+   "renamed": {},
+   "traits": {
+    "needs_y": false,
+    "takes_by": false,
+    "takes_table": true,
+    "value_axis": "y",
+    "panels": true,
+    "projection": null
+   }
+  },
+  "cm": {
+   "flags": [
+    "ann",
+    "nocb",
+    "norm"
+   ],
+   "keywords": {},
+   "renamed": {},
+   "traits": {
+    "needs_y": true,
+    "takes_by": false,
+    "takes_table": false,
+    "value_axis": "y",
+    "panels": false,
+    "projection": null
+   }
+  },
+  "colorhist": {
+   "flags": [
+    "hsv",
+    "map"
+   ],
+   "keywords": {
+    "bins": "32"
+   },
+   "renamed": {},
+   "traits": {
+    "needs_y": false,
+    "takes_by": false,
+    "takes_table": false,
+    "value_axis": "y",
+    "panels": true,
+    "projection": null
+   }
+  },
+  "count": {
+   "flags": [
+    "ann",
+    "norm",
+    "sort",
+    "stack"
+   ],
+   "keywords": {},
+   "renamed": {},
+   "traits": {
+    "needs_y": false,
+    "takes_by": true,
+    "takes_table": false,
+    "value_axis": "y",
+    "panels": false,
+    "projection": null
+   }
+  },
+  "crosstab": {
+   "flags": [
+    "ann",
+    "logc",
+    "nocb",
+    "norm"
+   ],
+   "keywords": {},
+   "renamed": {},
+   "traits": {
+    "needs_y": true,
+    "takes_by": false,
+    "takes_table": false,
+    "value_axis": "y",
+    "panels": false,
+    "projection": null
+   }
+  },
+  "donut": {
+   "flags": [
+    "ann",
+    "sort"
+   ],
+   "keywords": {
+    "hole": "0.55",
+    "top": "7"
+   },
+   "renamed": {},
+   "traits": {
+    "needs_y": false,
+    "takes_by": false,
+    "takes_table": false,
+    "value_axis": "y",
+    "panels": false,
+    "projection": null
+   }
+  },
+  "ecdf": {
+   "flags": [
+    "ann",
+    "mean",
+    "median"
+   ],
+   "keywords": {},
+   "renamed": {},
+   "traits": {
+    "needs_y": false,
+    "takes_by": true,
+    "takes_table": false,
+    "value_axis": "y",
+    "panels": false,
+    "projection": null
+   }
+  },
+  "elbow": {
+   "flags": [
+    "best"
+   ],
+   "keywords": {},
+   "renamed": {},
+   "traits": {
+    "needs_y": true,
+    "takes_by": false,
+    "takes_table": false,
+    "value_axis": "y",
+    "panels": false,
+    "projection": null
+   }
+  },
+  "embed": {
+   "flags": [
+    "ann",
+    "logc",
+    "nocb",
+    "sym"
+   ],
+   "keywords": {},
+   "renamed": {},
+   "traits": {
+    "needs_y": false,
+    "takes_by": true,
+    "takes_table": false,
+    "value_axis": "y",
+    "panels": false,
+    "projection": null
+   }
+  },
+  "errbar": {
+   "flags": [
+    "ann",
+    "sig",
+    "std"
+   ],
+   "keywords": {
+    "n_boot": "None",
+    "seed": "None"
+   },
+   "renamed": {},
+   "traits": {
+    "needs_y": false,
+    "takes_by": true,
+    "takes_table": false,
+    "value_axis": "y",
+    "panels": false,
+    "projection": null
+   }
+  },
+  "folds": {
+   "flags": [
+    "ann",
+    "paired",
+    "sort"
+   ],
+   "keywords": {
+    "metric": "'score'"
+   },
+   "renamed": {},
+   "traits": {
+    "needs_y": false,
+    "takes_by": false,
+    "takes_table": true,
+    "value_axis": "x",
+    "panels": false,
+    "projection": null
+   }
+  },
+  "gain": {
+   "flags": [],
+   "keywords": {
+    "pos": "None"
+   },
+   "renamed": {},
+   "traits": {
+    "needs_y": true,
+    "takes_by": false,
+    "takes_table": false,
+    "value_axis": "y",
+    "panels": false,
+    "projection": null
+   }
+  },
+  "heat": {
+   "flags": [
+    "ann",
+    "corr",
+    "logc",
+    "nocb",
+    "sym"
+   ],
+   "keywords": {
+    "fmt": "None"
+   },
+   "renamed": {},
+   "traits": {
+    "needs_y": false,
+    "takes_by": false,
+    "takes_table": true,
+    "value_axis": "y",
+    "panels": false,
+    "projection": null
+   }
+  },
+  "hexbin": {
+   "flags": [
+    "diag",
+    "logc",
+    "nocb",
+    "sym"
+   ],
+   "keywords": {},
+   "renamed": {},
+   "traits": {
+    "needs_y": true,
+    "takes_by": false,
+    "takes_table": false,
+    "value_axis": "y",
+    "panels": false,
+    "projection": null
+   }
+  },
+  "hist": {
+   "flags": [
+    "ann",
+    "cum",
+    "mean",
+    "median",
+    "norm",
+    "stack"
+   ],
+   "keywords": {
+    "bins": "30"
+   },
+   "renamed": {},
+   "traits": {
+    "needs_y": false,
+    "takes_by": false,
+    "takes_table": false,
+    "value_axis": "y",
+    "panels": false,
+    "projection": null
+   }
+  },
+  "imgrid": {
+   "flags": [],
+   "keywords": {
+    "cols": "None",
+    "idx": "None",
+    "n": "None",
+    "seed": "0"
+   },
+   "renamed": {},
+   "traits": {
+    "needs_y": false,
+    "takes_by": false,
+    "takes_table": false,
+    "value_axis": "y",
+    "panels": true,
+    "projection": null
+   }
+  },
+  "imhist": {
+   "flags": [
+    "hsv"
+   ],
+   "keywords": {
+    "bins": "64",
+    "idx": "None",
+    "n": "None",
+    "seed": "0"
+   },
+   "renamed": {},
+   "traits": {
+    "needs_y": false,
+    "takes_by": false,
+    "takes_table": false,
+    "value_axis": "y",
+    "panels": true,
+    "projection": null
+   }
+  },
+  "imp": {
+   "flags": [],
+   "keywords": {
+    "top": "20"
+   },
+   "renamed": {},
+   "traits": {
+    "needs_y": true,
+    "takes_by": false,
+    "takes_table": false,
+    "value_axis": "x",
+    "panels": false,
+    "projection": null
+   }
+  },
+  "joint": {
+   "flags": [
+    "diag",
+    "fit",
+    "logc",
+    "nocb",
+    "sym"
+   ],
+   "keywords": {
+    "bins": "30"
+   },
+   "renamed": {},
+   "traits": {
+    "needs_y": true,
+    "takes_by": false,
+    "takes_table": false,
+    "value_axis": "y",
+    "panels": true,
+    "projection": null
+   }
+  },
+  "kde": {
+   "flags": [
+    "ann",
+    "mean",
+    "median"
+   ],
+   "keywords": {},
+   "renamed": {},
+   "traits": {
+    "needs_y": false,
+    "takes_by": true,
+    "takes_table": false,
+    "value_axis": "y",
+    "panels": false,
+    "projection": null
+   }
+  },
+  "lcurve": {
+   "flags": [],
+   "keywords": {},
+   "renamed": {},
+   "traits": {
+    "needs_y": true,
+    "takes_by": false,
+    "takes_table": false,
+    "value_axis": "y",
+    "panels": false,
+    "projection": null
+   }
+  },
+  "lift": {
+   "flags": [],
+   "keywords": {
+    "pos": "None"
+   },
+   "renamed": {},
+   "traits": {
+    "needs_y": true,
+    "takes_by": false,
+    "takes_table": false,
+    "value_axis": "y",
+    "panels": false,
+    "projection": null
+   }
+  },
+  "line": {
+   "flags": [
+    "ci",
+    "date",
+    "endlab",
+    "mk"
+   ],
+   "keywords": {
+    "n_boot": "None",
+    "seed": "None"
+   },
+   "renamed": {},
+   "traits": {
+    "needs_y": true,
+    "takes_by": false,
+    "takes_table": false,
+    "value_axis": "y",
+    "panels": false,
+    "projection": null
+   }
+  },
+  "lollipop": {
+   "flags": [
+    "ann",
+    "sort"
+   ],
+   "keywords": {
+    "fmt": "'{:.3g}'"
+   },
+   "renamed": {},
+   "traits": {
+    "needs_y": true,
+    "takes_by": false,
+    "takes_table": false,
+    "value_axis": "x",
+    "panels": false,
+    "projection": null
+   }
+  },
+  "loss": {
+   "flags": [
+    "best"
+   ],
+   "keywords": {},
+   "renamed": {},
+   "traits": {
+    "needs_y": false,
+    "takes_by": false,
+    "takes_table": true,
+    "value_axis": "y",
+    "panels": false,
+    "projection": null
+   }
+  },
+  "meanimg": {
+   "flags": [
+    "std"
+   ],
+   "keywords": {
+    "cols": "None"
+   },
+   "renamed": {},
+   "traits": {
+    "needs_y": false,
+    "takes_by": false,
+    "takes_table": false,
+    "value_axis": "y",
+    "panels": true,
+    "projection": null
+   }
+  },
+  "miscls": {
+   "flags": [],
+   "keywords": {
+    "cols": "None",
+    "n": "16",
+    "seed": "0"
+   },
+   "renamed": {},
+   "traits": {
+    "needs_y": true,
+    "takes_by": false,
+    "takes_table": false,
+    "value_axis": "y",
+    "panels": true,
+    "projection": null
+   }
+  },
+  "missing": {
+   "flags": [
+    "all",
+    "ann"
+   ],
+   "keywords": {},
+   "renamed": {},
+   "traits": {
+    "needs_y": false,
+    "takes_by": false,
+    "takes_table": true,
+    "value_axis": "x",
+    "panels": false,
+    "projection": null
+   }
+  },
+  "mosaic": {
+   "flags": [
+    "ann"
+   ],
+   "keywords": {},
+   "renamed": {},
+   "traits": {
+    "needs_y": true,
+    "takes_by": false,
+    "takes_table": false,
+    "value_axis": "y",
+    "panels": false,
+    "projection": null
+   }
+  },
+  "nullmap": {
+   "flags": [
+    "sort"
+   ],
+   "keywords": {},
+   "renamed": {},
+   "traits": {
+    "needs_y": false,
+    "takes_by": false,
+    "takes_table": true,
+    "value_axis": "y",
+    "panels": false,
+    "projection": null
+   }
+  },
+  "pair": {
+   "flags": [],
+   "keywords": {
+    "columns": "None"
+   },
+   "renamed": {
+    "cols": "columns"
+   },
+   "traits": {
+    "needs_y": false,
+    "takes_by": true,
+    "takes_table": true,
+    "value_axis": "y",
+    "panels": true,
+    "projection": null
+   }
+  },
+  "parallel": {
+   "flags": [
+    "mean"
+   ],
+   "keywords": {},
+   "renamed": {},
+   "traits": {
+    "needs_y": false,
+    "takes_by": true,
+    "takes_table": true,
+    "value_axis": "y",
+    "panels": false,
+    "projection": null
+   }
+  },
+  "pie": {
+   "flags": [
+    "ann",
+    "sort"
+   ],
+   "keywords": {
+    "top": "7"
+   },
+   "renamed": {},
+   "traits": {
+    "needs_y": false,
+    "takes_by": false,
+    "takes_table": false,
+    "value_axis": "y",
+    "panels": false,
+    "projection": null
+   }
+  },
+  "pr": {
+   "flags": [],
+   "keywords": {
+    "pos": "None"
+   },
+   "renamed": {},
+   "traits": {
+    "needs_y": true,
+    "takes_by": false,
+    "takes_table": false,
+    "value_axis": "y",
+    "panels": false,
+    "projection": null
+   }
+  },
+  "proba": {
+   "flags": [
+    "norm"
+   ],
+   "keywords": {
+    "bins": "20",
+    "pos": "None"
+   },
+   "renamed": {},
+   "traits": {
+    "needs_y": true,
+    "takes_by": false,
+    "takes_table": false,
+    "value_axis": "y",
+    "panels": false,
+    "projection": null
+   }
+  },
+  "pva": {
+   "flags": [],
+   "keywords": {},
+   "renamed": {},
+   "traits": {
+    "needs_y": true,
+    "takes_by": false,
+    "takes_table": false,
+    "value_axis": "y",
+    "panels": false,
+    "projection": null
+   }
+  },
+  "qq": {
+   "flags": [],
+   "keywords": {},
+   "renamed": {},
+   "traits": {
+    "needs_y": false,
+    "takes_by": true,
+    "takes_table": false,
+    "value_axis": "y",
+    "panels": false,
+    "projection": null
+   }
+  },
+  "radar": {
+   "flags": [
+    "raw"
+   ],
+   "keywords": {},
+   "renamed": {},
+   "traits": {
+    "needs_y": false,
+    "takes_by": true,
+    "takes_table": true,
+    "value_axis": "y",
+    "panels": false,
+    "projection": "polar"
+   }
+  },
+  "resid": {
+   "flags": [
+    "logc",
+    "nocb",
+    "sym"
+   ],
+   "keywords": {},
+   "renamed": {},
+   "traits": {
+    "needs_y": true,
+    "takes_by": false,
+    "takes_table": false,
+    "value_axis": "y",
+    "panels": false,
+    "projection": null
+   }
+  },
+  "ridge": {
+   "flags": [
+    "mean",
+    "median"
+   ],
+   "keywords": {
+    "overlap": "1.5"
+   },
+   "renamed": {},
+   "traits": {
+    "needs_y": false,
+    "takes_by": true,
+    "takes_table": false,
+    "value_axis": "y",
+    "panels": false,
+    "projection": null
+   }
+  },
+  "roc": {
+   "flags": [],
+   "keywords": {
+    "pos": "None"
+   },
+   "renamed": {},
+   "traits": {
+    "needs_y": true,
+    "takes_by": false,
+    "takes_table": false,
+    "value_axis": "y",
+    "panels": false,
+    "projection": null
+   }
+  },
+  "saliency": {
+   "flags": [],
+   "keywords": {
+    "alpha": "0.5",
+    "idx": "None",
+    "n": "None",
+    "seed": "0"
+   },
+   "renamed": {},
+   "traits": {
+    "needs_y": true,
+    "takes_by": false,
+    "takes_table": false,
+    "value_axis": "y",
+    "panels": true,
+    "projection": null
+   }
+  },
+  "scatter": {
+   "flags": [
+    "date",
+    "diag",
+    "fit",
+    "logc",
+    "nocb",
+    "sym"
+   ],
+   "keywords": {},
+   "renamed": {},
+   "traits": {
+    "needs_y": true,
+    "takes_by": false,
+    "takes_table": false,
+    "value_axis": "y",
+    "panels": false,
+    "projection": null
+   }
+  },
+  "season": {
+   "flags": [
+    "endlab",
+    "mk",
+    "sum",
+    "week"
+   ],
+   "keywords": {},
+   "renamed": {},
+   "traits": {
+    "needs_y": true,
+    "takes_by": false,
+    "takes_table": false,
+    "value_axis": "y",
+    "panels": false,
+    "projection": null
+   }
+  },
+  "segmask": {
+   "flags": [],
+   "keywords": {
+    "idx": "None",
+    "n": "None",
+    "seed": "0"
+   },
+   "renamed": {},
+   "traits": {
+    "needs_y": true,
+    "takes_by": false,
+    "takes_table": false,
+    "value_axis": "y",
+    "panels": true,
+    "projection": null
+   }
+  },
+  "shap": {
+   "flags": [
+    "nocb"
+   ],
+   "keywords": {
+    "features": "None",
+    "top": "20"
+   },
+   "renamed": {},
+   "traits": {
+    "needs_y": false,
+    "takes_by": false,
+    "takes_table": false,
+    "value_axis": "x",
+    "panels": false,
+    "projection": null
+   }
+  },
+  "step": {
+   "flags": [
+    "ci",
+    "date",
+    "endlab",
+    "mk"
+   ],
+   "keywords": {
+    "n_boot": "None",
+    "seed": "None"
+   },
+   "renamed": {},
+   "traits": {
+    "needs_y": true,
+    "takes_by": false,
+    "takes_table": false,
+    "value_axis": "y",
+    "panels": false,
+    "projection": null
+   }
+  },
+  "strip": {
+   "flags": [
+    "ann",
+    "mean"
+   ],
+   "keywords": {
+    "jitter": "0.15"
+   },
+   "renamed": {},
+   "traits": {
+    "needs_y": false,
+    "takes_by": true,
+    "takes_table": false,
+    "value_axis": "y",
+    "panels": false,
+    "projection": null
+   }
+  },
+  "sunburst": {
+   "flags": [
+    "ann"
+   ],
+   "keywords": {
+    "hole": "0.3"
+   },
+   "renamed": {},
+   "traits": {
+    "needs_y": false,
+    "takes_by": false,
+    "takes_table": false,
+    "value_axis": "y",
+    "panels": false,
+    "projection": "polar"
+   }
+  },
+  "target": {
+   "flags": [
+    "ann",
+    "sort"
+   ],
+   "keywords": {
+    "bins": "10",
+    "n_boot": "1000",
+    "pos": "None",
+    "seed": "0"
+   },
+   "renamed": {},
+   "traits": {
+    "needs_y": true,
+    "takes_by": false,
+    "takes_table": false,
+    "value_axis": "y",
+    "panels": false,
+    "projection": null
+   }
+  },
+  "thresh": {
+   "flags": [
+    "best"
+   ],
+   "keywords": {
+    "pos": "None"
+   },
+   "renamed": {},
+   "traits": {
+    "needs_y": true,
+    "takes_by": false,
+    "takes_table": false,
+    "value_axis": "y",
+    "panels": false,
+    "projection": null
+   }
+  },
+  "treemap": {
+   "flags": [
+    "ann"
+   ],
+   "keywords": {},
+   "renamed": {},
+   "traits": {
+    "needs_y": false,
+    "takes_by": false,
+    "takes_table": false,
+    "value_axis": "y",
+    "panels": false,
+    "projection": null
+   }
+  },
+  "vcurve": {
+   "flags": [],
+   "keywords": {},
+   "renamed": {},
+   "traits": {
+    "needs_y": true,
+    "takes_by": false,
+    "takes_table": false,
+    "value_axis": "y",
+    "panels": false,
+    "projection": null
+   }
+  },
+  "violin": {
+   "flags": [
+    "ann",
+    "mean",
+    "sig"
+   ],
+   "keywords": {},
+   "renamed": {},
+   "traits": {
+    "needs_y": false,
+    "takes_by": true,
+    "takes_table": false,
+    "value_axis": "y",
+    "panels": false,
+    "projection": null
+   }
+  },
+  "waffle": {
+   "flags": [
+    "ann",
+    "sort"
+   ],
+   "keywords": {
+    "top": "7"
+   },
+   "renamed": {},
+   "traits": {
+    "needs_y": false,
+    "takes_by": false,
+    "takes_table": false,
+    "value_axis": "y",
+    "panels": false,
+    "projection": null
+   }
+  }
+ },
+ "common flags": [
+  "eq",
+  "facet",
+  "grid",
+  "leg",
+  "legout",
+  "logx",
+  "logxy",
+  "logy",
+  "pct",
+  "rot",
+  "si",
+  "symlogy",
+  "tight",
+  "wrap",
+  "zero"
+ ],
+ "exclusive": [
+  "ci / stack",
+  "corr / logc",
+  "endlab / leg",
+  "endlab / legout",
+  "logc / sym",
+  "logx / logxy",
+  "logxy / logy / symlogy",
+  "logxy / zero",
+  "logy / zero",
+  "pct / si"
+ ],
+ "aliases": {
+  "sd": "std"
+ },
+ "themes": [
+  "clear",
+  "colorblind",
+  "dark",
+  "dracula",
+  "greybg",
+  "gruvbox",
+  "highcontrast",
+  "light",
+  "minimal",
+  "mono",
+  "nord",
+  "paper",
+  "poster",
+  "science",
+  "soldark",
+  "sollight",
+  "talk",
+  "thesis"
+ ],
+ "palettes": [
+  "dark2",
+  "glasbey",
+  "ibm",
+  "kelly",
+  "nord",
+  "okabe",
+  "paired",
+  "petroff10",
+  "petroff6",
+  "petroff8",
+  "set1",
+  "set2",
+  "tab10",
+  "tab20",
+  "tableaucb",
+  "tolbright",
+  "tolhc",
+  "tollight",
+  "tolmc",
+  "tolmuted",
+  "tolvibrant"
+ ],
+ "cmaps": [
+  "balance",
+  "bam",
+  "batlow",
+  "berlin",
+  "blues",
+  "cividis",
+  "coolwarm",
+  "cork",
+  "curl",
+  "davos",
+  "deep",
+  "delta",
+  "dense",
+  "greys",
+  "haline",
+  "hawaii",
+  "ice",
+  "inferno",
+  "lipari",
+  "magma",
+  "managua",
+  "oslo",
+  "plasma",
+  "rainbow4",
+  "rdbu",
+  "roma",
+  "romaO",
+  "thermal",
+  "topo",
+  "turbo",
+  "twilight",
+  "vanimo",
+  "vik",
+  "viridis"
+ ],
+ "datasets": [
+  "binary",
+  "cloud",
+  "curves",
+  "cv",
+  "daily",
+  "dists",
+  "embedding",
+  "history",
+  "importance",
+  "monthly",
+  "multiclass",
+  "passengers",
+  "regression",
+  "shap",
+  "shapes",
+  "waves"
+ ]
+}

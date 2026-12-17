@@ -1,4 +1,5 @@
 """Transparency (show, grammar, source), kx.grid, kx.save and kx.overview."""
+import inspect
 import subprocess
 import sys
 import typing
@@ -34,8 +35,12 @@ def test_grammar_and_source_of_one_kind(capsys: pytest.CaptureFixture[str]) -> N
     kx.grammar("area")
     out = capsys.readouterr().out
     assert "100% stack" in out
-    assert "'norm'" in out
-    assert "'grid'" in out
+    assert "\n  norm    a 100% stack\n" in out
+    assert "\n  grid     grid lines\n" in out
+    assert "keywords" not in out
+    kx.grammar("donut")
+    out = capsys.readouterr().out
+    assert "\n  hole=0.55  the hole's share of the radius\n" in out
     kx.source("band")
     out = capsys.readouterr().out
     assert out.lstrip().startswith("@kind(\"band\"")
@@ -113,6 +118,33 @@ def test_save_without_extension_uses_theme_format(kaggle: Path) -> None:
     assert Path(path).read_bytes().startswith(b"%PDF")
     kx.plot(X, Y, "line")
     assert kx.save("fig2", format="svg").endswith("fig2.svg")
+
+
+@pytest.mark.filterwarnings("error:Glyph")
+def test_thesis_draws_the_letters_computer_modern_lacks() -> None:
+    kx.use("thesis")
+    ax = kx.cramers(kx.load("passengers"))
+    assert ax.images[0].colorbar.ax.get_ylabel() == "Cramér's V"
+    ax.figure.canvas.draw()
+
+
+# every helper that draws takes a theme and flags in spec=
+HELPERS = {
+    "missing": lambda: kx.missing(kx.load("passengers"), spec="dark-grid"),
+    "cramers": lambda: kx.cramers(kx.load("passengers"), spec="dark-grid"),
+    "embed": lambda: kx.embed(FEATURES, spec="dark-eq"),
+    "evaluate": lambda: kx.evaluate([0, 1, 0, 1], [0.1, 0.9, 0.4, 0.6], spec="dark-grid")[0],
+    "overview": lambda: kx.overview(kx.load("passengers"), spec="dark-grid")[0],
+}
+
+
+@pytest.mark.parametrize("helper", HELPERS.values(), ids=HELPERS)
+def test_every_helper_takes_a_spec(helper: Callable) -> None:
+    ax = helper()
+    with kx.context("dark"):
+        assert ax.get_facecolor() == mpl.colors.to_rgba(mpl.rcParams["axes.facecolor"])
+    # embed has no ticks, so no grid lines either
+    assert not len(ax.get_xticks()) or any(line.get_visible() for line in ax.get_xgridlines())
 
 
 # ---------- kx.embed ----------
@@ -195,7 +227,7 @@ def test_cramers_matrix_of_the_categorical_columns() -> None:
 
 
 def test_cramers_heat_map_on_0_1_with_two_decimals() -> None:
-    ax = kx.cramers(PASSENGERS, cols=["sex", "survived", "pclass"], title="V")
+    ax = kx.cramers(PASSENGERS, columns=["sex", "survived", "pclass"], title="V")
     image = ax.images[0]
     assert image.norm.vmin == 0
     assert image.norm.vmax == 1
@@ -211,8 +243,8 @@ def test_cramers_cluster_puts_associated_columns_together() -> None:
 
 
 def test_cramers_errors() -> None:
-    with pytest.raises(ValueError, match=r"cols= names \['nope'\]"):
-        kx.cramers(PASSENGERS, cols=["sex", "nope"])
+    with pytest.raises(ValueError, match=r"columns= names \['nope'\]"):
+        kx.cramers(PASSENGERS, columns=["sex", "nope"])
     with pytest.raises(ValueError, match="compares pairs"):
         kx.cramers(PASSENGERS[["age", "fare", "sex"]])
 
@@ -294,9 +326,25 @@ def test_typing_names_the_input_types() -> None:
     hints = typing.get_type_hints(kx.plot)
     assert hints["by"] == kx.typing.Column | str | None
     assert typing.get_type_hints(kx.cramers)["df"] is kx.typing.DataFrame
-    assert typing.get_type_hints(kx.evaluate)["y"] == kx.typing.Column
-    for f in (kx.missing, kx.embed, kx.load):
-        typing.get_type_hints(f)                # every public annotation resolves
+    assert typing.get_type_hints(kx.evaluate)["y_true"] == kx.typing.Column
+    # every public annotation resolves
+    for name in kx.__all__:
+        if inspect.isfunction(f := getattr(kx, name)):
+            typing.get_type_hints(f)
+
+
+def test_the_literal_names_are_the_names_kx_ships() -> None:
+    sys.path.insert(0, str(Path(__file__).parent.parent / "scripts"))
+    import gen_typing
+    assert gen_typing.render() == Path(gen_typing.PATH).read_text(encoding="utf-8"), "run scripts/gen_typing.py"
+    for name, values in gen_typing.names().items():
+        assert list(typing.get_args(getattr(kx.typing, name))) == values
+    assert set(typing.get_args(kx.typing.KindName)) == set(kx._spec.KINDS)
+    assert set(kx.cmaps()) <= set(typing.get_args(kx.typing.CmapName))
+
+
+def test_kx_says_it_is_typed() -> None:
+    assert (Path(kx.__file__).parent / "py.typed").is_file()
 
 
 # ---------- overview ----------
@@ -307,9 +355,7 @@ def test_overview_draws_missing_correlation_and_a_panel_per_column() -> None:
     axs = kx.overview(PASSENGERS)
     assert [a.get_title() for a in axs] == ["missing values", "correlation", "age", "fare", "sex", "pclass", "port",
                                             "deck", "ticket_type", "survived"]
-    # the figure's only text is its suptitle; get_suptitle needs matplotlib 3.8
-    assert [t.get_text() for t in axs[0].figure.texts] == [
-        "500 rows, 8 columns: 4 numeric, 4 categorical; 3 with missing values"]
+    assert axs[0].figure.get_suptitle() == "500 rows, 8 columns: 4 numeric, 4 categorical; 3 with missing values"
     # age a hist, sex a count, most common first
     assert axs[2].get_ylabel() == ""
     assert [t.get_text() for t in axs[4].get_xticklabels()] == ["male", "female"]
@@ -329,7 +375,7 @@ def test_overview_skips_and_names_what_it_cannot_draw() -> None:
     axs = kx.overview(df, top=1, spec="dark")
     # no missing panel and, with one numeric column shown, no correlation
     assert [a.get_title() for a in axs] == ["a"]
-    assert axs[0].figure.texts[0].get_text().endswith("skipped: id (30 values); c (constant); 2 past top=1: b, g")
+    assert axs[0].figure.get_suptitle().endswith("skipped: id (30 values); c (constant); 2 past top=1: b, g")
     assert mpl.colors.to_hex(axs[0].get_facecolor()) == "#111418"
 
 

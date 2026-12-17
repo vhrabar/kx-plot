@@ -1,9 +1,11 @@
 """kx.plot itself: spec parsing, call shapes, keywords, and kinds that are table, panel or polar kinds."""
+import pickle
 import re
 from collections.abc import Callable, Iterator
+from pathlib import Path
 from typing import Any
 
-import matplotlib as mpl
+import matplotlib.pyplot as plt
 import narwhals.stable.v2 as nw
 import numpy as np
 import pandas as pd
@@ -61,6 +63,54 @@ def test_parse_hints_close_tokens(spec: str, hint: str) -> None:
 def test_parse_rejects_bad_specs(spec: str, match: str) -> None:
     with pytest.raises(ValueError, match=match):
         kx.parse(spec)
+
+
+def _problems(spec: str) -> list[tuple]:
+    """(code, token, start) of each problem, after checking that the offsets cut the token out of the spec."""
+    with pytest.raises(kx.SpecError) as e:
+        kx.parse(spec)
+    assert e.value.spec == spec
+    assert all(spec[p.start:p.end] == p.token for p in e.value.problems)
+    return [(p.code, p.token, p.start) for p in e.value.problems]
+
+
+@pytest.mark.parametrize(("spec", "expected"), [
+    ("line-nope-grid", [("unknown", "nope", 5)]),
+    ("line--dark", [("empty", "", 5)]),
+    ("", [("empty", "", 0)]),
+    ("line-nope-grid-zzz", [("unknown", "nope", 5), ("unknown", "zzz", 15)]),
+    ("line-grid-scatter", [("two-kinds", "scatter", 10)]),
+    ("line-line", [("two-kinds", "line", 5)]),
+    ("dark-line-light", [("two-themes", "light", 10)]),
+    ("line-fit", [("wrong-kind", "fit", 5)]),
+    ("fit", [("wrong-kind", "fit", 0)]),
+    ("line-logy-grid-zero", [("exclusive", "zero", 15)]),
+    ("line-zero-logy", [("exclusive", "logy", 10)]),
+    ("line-nope-fit-pct-si", [("unknown", "nope", 5), ("wrong-kind", "fit", 10), ("exclusive", "si", 18)]),
+    ("scater-fit", [("unknown", "scater", 0)]),
+    ("line-scatter-fit", [("two-kinds", "scatter", 5)]),
+])
+def test_spec_error_lists_every_problem(spec: str, expected: list[tuple]) -> None:
+    assert _problems(spec) == expected
+
+
+def test_spec_error_hints_and_messages() -> None:
+    with pytest.raises(kx.SpecError) as e:
+        kx.parse("line-lgo-zzz")
+    lgo, zzz = e.value.problems
+    assert set(lgo.hints) == {"leg", "legout"}
+    assert zzz.hints == ()
+    assert "'lgo'" in lgo.message
+    assert "zzz" not in lgo.message
+    assert str(e.value) == ("unknown tokens: ['lgo', 'zzz']. Did you mean 'leg' or 'legout' for 'lgo'? "
+                            "Run kx.grammar() to see valid ones.")
+
+
+def test_spec_error_pickles() -> None:
+    with pytest.raises(kx.SpecError) as e:
+        kx.parse("line-nope")
+    back = pickle.loads(pickle.dumps(e.value))
+    assert (str(back), back.spec, back.problems) == (str(e.value), e.value.spec, e.value.problems)
 
 
 # ---------- call shapes ----------
@@ -214,11 +264,6 @@ def test_draws_into_given_ax() -> None:
     assert len(a.lines) == 0
 
 
-def _suptitle(fig: mpl.figure.Figure) -> str:
-    """The figure's suptitle text; Figure.get_suptitle is matplotlib >= 3.8 only."""
-    return fig._suptitle.get_text() if fig._suptitle else ""
-
-
 @pytest.fixture
 def panel_kind() -> Iterator[None]:
     """A dummy kind 'quad' that splits ax into 2 x 2 panels, and 'nopanels' that forgets to return them."""
@@ -240,7 +285,7 @@ def test_panel_kind_returns_its_axes_in_place_of_ax(panel_kind: None) -> None:
     fig = axs[0].figure
     assert fig.axes == list(axs)                # the host axes is gone
     assert all(g.get_visible() for a in axs for g in a.get_xgridlines())   # common flags reach every panel
-    assert _suptitle(fig) == "four"         # the panels fill the figure: one title over them
+    assert fig.get_suptitle() == "four"         # the panels fill the figure: one title over them
 
 
 def test_panel_kind_stays_in_its_grid_cell(panel_kind: None) -> None:
@@ -253,7 +298,7 @@ def test_panel_kind_stays_in_its_grid_cell(panel_kind: None) -> None:
     assert len(fig.axes) == 5
     assert all(a.get_subplotspec().get_topmost_subplotspec() == cell for a in axs)
     assert axs[0].get_title() == "four"        # a title over one cell of a bigger figure: on its first panel
-    assert _suptitle(fig) == ""
+    assert fig.get_suptitle() == ""
 
 
 def test_panel_kind_must_return_its_axes(panel_kind: None) -> None:
@@ -319,3 +364,21 @@ def test_unknown_kind(fn) -> None:  # noqa: ANN001
 def test_kind_names_stay_unique_tokens(name: str) -> None:
     with pytest.raises(ValueError, match="taken"):
         kx._spec.kind(name)(lambda *a: None)
+
+
+# ---------- subfigures ----------
+@pytest.mark.parametrize("draw", [
+    lambda ax: kx.plot(X, Y, "line-tight", ax=ax),
+    lambda ax: kx.plot(DF, "t", "speed", "line-facet-tight", facet="group", ax=ax),
+    lambda ax: kx.plot(DF[["speed", "accel"]], "pair", ax=ax),
+], ids=["tight", "facet", "panels"])
+def test_a_subfigure_keeps_the_size_of_its_figure(draw: Callable[[Axes], object]) -> None:
+    fig = plt.figure(figsize=(8, 4))
+    draw(fig.subfigures(1, 2)[0].subplots())
+    assert tuple(fig.get_size_inches()) == (8, 4)
+
+
+def test_save_writes_the_whole_figure_of_axes_in_a_subfigure(tmp_path: Path) -> None:
+    fig = plt.figure(figsize=(8, 4))
+    path = kx.save(str(tmp_path / "fig.png"), fig.subfigures(1, 2)[0].subplots(), dpi=50, bbox_inches=None)
+    assert plt.imread(path).shape[:2] == (200, 400)

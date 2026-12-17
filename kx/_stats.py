@@ -3,11 +3,15 @@ Statistics for the interval, significance, association, clustering and time-seri
 needed
 """
 import math
+from collections.abc import Iterable
 from statistics import NormalDist
+from typing import Any
 
 import numpy as np
 import pandas as pd
 from numpy.typing import ArrayLike
+
+from ._util import same_length
 
 MAX_LEAVES = 1000
 BOOT_CELLS = 10_000_000
@@ -27,10 +31,12 @@ def ranks(a: ArrayLike) -> tuple[np.ndarray, float]:
     """Ranks from 1, tied values sharing the mean of their ranks, and Σ(t³ - t) over the runs of t ties."""
     v = np.asarray(a, dtype=float).ravel()
     order = np.argsort(v, kind="mergesort")
-    starts = np.r_[0, np.flatnonzero(np.diff(v[order])) + 1]   # the first row of each run of tied values
+    # the first row of each run of tied values
+    starts = np.r_[0, np.flatnonzero(np.diff(v[order])) + 1]
     sizes = np.diff(np.r_[starts, len(v)])
     out = np.empty(len(v))
-    out[order] = np.repeat(starts + (sizes + 1) / 2, sizes)    # mean of ranks starts+1 .. starts+size
+    # mean of ranks starts+1 .. starts+size
+    out[order] = np.repeat(starts + (sizes + 1) / 2, sizes)
     return out, float((sizes ** 3 - sizes).sum())
 
 
@@ -47,7 +53,8 @@ def _gamma_q(a: float, x: float) -> float:
             if abs(term) < abs(total) * 1e-15:
                 break
         return max(0.0, 1 - total * math.exp(log_front))
-    tiny = 1e-300                               # modified Lentz, as in Numerical Recipes' gcf
+    # modified Lentz, as in Numerical Recipes' gcf
+    tiny = 1e-300
     b = x + 1 - a
     c, d = 1 / tiny, 1 / b
     h = d
@@ -76,11 +83,26 @@ def bootstrap(values: ArrayLike, n_boot: int = 1000, seed: int = 0) -> tuple[flo
     if len(v) < 2:
         return (float(v[0]), float(v[0])) if len(v) else (math.nan, math.nan)
     rng = np.random.default_rng(seed)
-    rows = max(1, BOOT_CELLS // len(v))         # resamples per chunk, so a long series does not fill memory
+    # resamples per chunk, so a long series does not fill memory
+    rows = max(1, BOOT_CELLS // len(v))
     means = np.concatenate([v[rng.integers(0, len(v), (min(rows, n_boot - i), len(v)))].mean(axis=1)
                             for i in range(0, n_boot, rows)])
     lo, hi = np.percentile(means, [2.5, 97.5])
     return float(lo), float(hi)
+
+
+def intervals(groups: Iterable[ArrayLike], n_boot: int = 1000, seed: int = 0) -> tuple[np.ndarray, np.ndarray]:
+    """The bootstrap interval of each group's mean: the lower bounds and the upper bounds."""
+    lo, hi = np.array([bootstrap(g, n_boot, seed) for g in groups]).T
+    return lo, hi
+
+
+def boot_args(n_boot: int | None, seed: int | None, unused: str = "") -> tuple[int, int]:
+    """n_boot= and seed= with their defaults, 1000 and 0. unused says why this plot has no bootstrap: giving either
+    is an error then."""
+    if unused and (n_boot is not None or seed is not None):
+        raise ValueError(f"n_boot= and seed= set the bootstrap{unused}")
+    return (1000 if n_boot is None else n_boot), (0 if seed is None else seed)
 
 
 def chi2_sf(x: float, df: int) -> float:
@@ -130,7 +152,7 @@ def holm(p: ArrayLike) -> np.ndarray:
     return out
 
 
-def _sorted(values: list) -> list:
+def _sorted(values: list[Any]) -> list[Any]:
     """values in order (numbers by size, text alphabetically); mixed types by their text."""
     try:
         return sorted(values)
@@ -142,8 +164,7 @@ def contingency(x: ArrayLike, y: ArrayLike) -> np.ndarray:
     """How often each pair of values occurs: x's distinct values down the rows, y's along the columns, both
     sorted, as pd.crosstab(x, y). Rows with a missing value in either are left out."""
     xs, ys = np.asarray(x, dtype=object).ravel(), np.asarray(y, dtype=object).ravel()
-    if len(xs) != len(ys):
-        raise ValueError(f"x has {len(xs)} values but y has {len(ys)}")
+    same_length(len(xs), len(ys))
     keep = ~(np.asarray(pd.isna(xs), dtype=bool) | np.asarray(pd.isna(ys), dtype=bool))
     xs, ys = xs[keep].tolist(), ys[keep].tolist()
     rows = {v: i for i, v in enumerate(_sorted(list(set(xs))))}
@@ -240,7 +261,8 @@ def leaves(z: ArrayLike) -> list[int]:
     """The leaf order of a linkage, left to right, as scipy's leaves_list and the dendrogram draw it."""
     z = np.asarray(z)
     n = len(z) + 1
-    order, stack = [], [2 * n - 2]
+    order: list[int] = []
+    stack = [2 * n - 2]
     while stack:
         node = stack.pop()
         if node < n:

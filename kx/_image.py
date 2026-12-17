@@ -12,7 +12,8 @@ from matplotlib.axes import Axes
 from matplotlib.image import AxesImage
 
 from ._frame import wrap
-from ._util import split
+from ._util import options, own_figure, split
+from .typing import AxesArray
 
 CHANNELS = (1, 3, 4)
 
@@ -36,7 +37,8 @@ def images(x: Any) -> list[np.ndarray]:
         if x.ndim == 2:
             x = x[None]
         elif x.ndim == 4 and x.shape[1] in CHANNELS and x.shape[-1] not in CHANNELS:
-            x = x.transpose(0, 2, 3, 1)         # channels first: (N, C, H, W)
+            # channels first: (N, C, H, W)
+            x = x.transpose(0, 2, 3, 1)
         elif x.ndim not in (3, 4):
             raise ValueError(f"images as one array are (N, H, W) or (N, H, W, C); got shape {x.shape}")
     out = [_image(v, i) for i, v in enumerate(x)]
@@ -104,6 +106,8 @@ def heatmaps(m: Any, idx: list[int]) -> list[np.ndarray]:
             a = a.mean(axis=2)
         if a.ndim != 2:
             raise ValueError(f"map {i} has shape {a.shape}; a map is (h, w)")
+        if np.isnan(a).all():
+            raise ValueError(f"map {i} has only NaN values")
         lo, hi = np.nanmin(a), np.nanmax(a)
         out.append((a - lo) / (hi - lo) if hi > lo else np.zeros_like(a))
     return out
@@ -164,7 +168,7 @@ def moments(x: Any, groups: list[np.ndarray]) -> tuple[list[tuple[np.ndarray, np
     """Per group of image positions: the mean image, the mean of squares, and the count, at the size most images
     have (nearest neighbour), grey made colour if any image is colour. Reads each image once, CHUNK at a time:
     sums are kept per size and resized at the end, which equals resizing every image first."""
-    sums: list[dict[tuple[int, ...], list]] = [{} for _ in groups]
+    sums: list[dict[tuple[int, ...], list[Any]]] = [{} for _ in groups]
     sizes: Counter[tuple[int, int]] = Counter()
     for g, idx in enumerate(groups):
         for start in range(0, len(idx), CHUNK):
@@ -181,7 +185,7 @@ def moments(x: Any, groups: list[np.ndarray]) -> tuple[list[tuple[np.ndarray, np
     rgb = any(len(k) == 3 for group in sums for k in group)
     out = []
     for group in sums:
-        total, squares, n = 0.0, 0.0, 0
+        total, squares, n = np.zeros(()), np.zeros(()), 0
         for s, q, k in group.values():
             s, q = (as_rgb(v) if rgb else v for v in (s, q))
             total, squares, n = total + resize(s, shape), squares + resize(q, shape), n + k
@@ -220,13 +224,13 @@ def histograms(x: Any, groups: list[np.ndarray], bins: int, hsv: bool) -> tuple[
     return (colour + grey) / seen[:, None, None], list(HSV_NAMES if hsv else RGB_NAMES)
 
 
-def tile(ax: Axes, n: int, cols: int | None = None, **kw: Any) -> np.ndarray:
+def tile(ax: Axes, n: int, cols: int | None = None, **kw: Any) -> AxesArray:
     """ax's area as n image panels, `cols` per row (about square by default), with no ticks or frames but room
     for a title and a y label. Cells past n in the last row are removed. kw: subgridspec (wspace=, hspace=)."""
     if n < 1:
         raise ValueError(f"no images to show (n={n})")
     cols = min(n, cols or math.ceil(math.sqrt(n)))
-    axs = split(ax, math.ceil(n / cols), cols, **{"wspace": 0.05, "hspace": 0.15, **kw})
+    axs = split(ax, math.ceil(n / cols), cols, **options({"wspace": 0.05, "hspace": 0.15, **kw}))
     for a in axs[n:]:
         a.remove()
     for a in axs[:n]:
@@ -243,15 +247,10 @@ def bare(ax: Axes) -> None:
 
 def fit_figure(ax: Axes, rows: int, cols: int, side: float = 1.4) -> None:
     """A figure of its own sized to the image grid (`side` inches an image) and laid out constrained."""
-    fig = ax.figure
-    if len(fig.axes) != 1:
-        return                                  # a cell of a bigger figure keeps that figure
-    fig.set_size_inches(max(2.5, cols * side + 0.6), max(2.0, rows * side + 0.4))
-    if fig.get_layout_engine() is None:
-        fig.set_layout_engine("constrained")
+    own_figure(ax, max(2.5, cols * side + 0.6), max(2.0, rows * side + 0.4))
 
 
 def show(ax: Axes, image: np.ndarray, **kw: Any) -> AxesImage:
     """image (from images()) on ax: grey in the grey colormap, on the full 0..1 scale, pixels kept square."""
     grey = {"cmap": "gray"} if image.ndim == 2 else {}
-    return ax.imshow(image, **{"vmin": 0, "vmax": 1, "interpolation": "nearest", **grey, **kw})
+    return ax.imshow(image, **options({"vmin": 0, "vmax": 1, "interpolation": "nearest", **grey, **kw}))

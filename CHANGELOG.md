@@ -6,6 +6,34 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 
+### Added
+
+- `kx.SpecError`, the `ValueError` a bad spec raises: its `problems` list every wrong token, where it is in the spec and what to use instead.
+- `kx.grammar(kind)` says what each flag and keyword does, with the keyword's default, and the docs list both in a table per kind.
+- kx is typed (`py.typed`): type checkers check calls to it, and editors complete the names of kinds, themes, palettes, colormaps and datasets. `kx.typing` has them as `KindName`, `ThemeName`, `PaletteName`, `CmapName` and `DatasetName`, and `AxesArray` for the plots with several panels.
+- `shap` takes `features=`, the names of the columns when the data is a plain array: `kx.plot(values, data, 'shap', features=names)`.
+
+### Changed
+
+- Names settled for 1.0. The old ones work until 2.0 and raise a `kx.KxDeprecationWarning` once per session:
+  - flag `sd` (`errbar`) is now `std`, as on `meanimg`; the axis label reads `mean ± std`
+  - `cols=` in `pair` and `kx.cramers` is now `columns=`; a grid's width stays `cols=`
+  - `kx.use(name=)`, `kx.context(name=)` and `kx.show(name=)` are now `theme=`, and `kx.styles()` is `kx.themes()`
+  - `kx.BREWER_CMAPS`, `kx.BUILTIN_CMAPS` and `kx.VENDORED_CMAPS` are no longer public; `kx.cmaps()` lists the colormaps
+- `kx.evaluate`'s first parameter is `y_true`, as in `kx.roc_auc`, and `bar`'s undocumented `horizontal=` is gone: use `barh`. Neither has an alias.
+- kx needs matplotlib 3.9 or newer (it was 3.7): older versions fail inside matplotlib on an all-missing colour or error column, and 3.8.0 on some `hexbin` data.
+
+### Fixed
+
+- `mosaic` with a category no row has (an unused pandas categorical or polars `Enum` level) no longer divides 0 by 0: the level keeps its label over an empty column, as in `crosstab`.
+- Every kind handles empty, all-missing, single-row and constant input: it draws, or raises an error that names the input (`fare has no rows to plot`) instead of one from numpy or matplotlib.
+- `lcurve` and `vcurve` leave a gap where every fold failed, and `proba` draws when `y_true` is all 0, without warnings or errors.
+- `heat`, `bar`, `barh` and `lollipop` with over 1,000 rows label about 50 of them, where a label each took minutes.
+- Crowded x labels no longer overlap: `target` shows every other bin edge, and `mosaic` drops the label of a thin column (the flag `rot` makes room for more).
+- `calendar` in a tall cell of a bigger figure keeps its years together at the top.
+- In the theme `clear`, `mosaic`, `treemap` and `sunburst` shade their levels lighter instead of near-black, with lines between the tiles.
+- The theme `thesis` draws accented letters, such as the é of `kx.cramers`' label, which Computer Modern lacks.
+
 ## [0.10.0] - 2026-12-11
 
 ### Added

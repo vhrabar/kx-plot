@@ -649,6 +649,13 @@ def test_shap_reads_an_explanation_and_keeps_the_top() -> None:
     assert ax.get_ylabel() == "feature, top 3 (5 left out)"
 
 
+def test_shap_features_name_the_columns_of_an_array() -> None:
+    ax = kx.plot(SHAP["values"], SHAP["data"], "shap", features=SHAP["features"])
+    assert _drawn(ax) == _drawn(kx.plot(SHAP["values"], SHAP_DATA, "shap"))
+    with pytest.raises(ValueError, match="there are 8 features but 2 features="):
+        kx.plot(SHAP["values"], SHAP["data"], "shap", features=["a", "b"])
+
+
 @pytest.mark.parametrize(("data", "match"), [
     (np.zeros((500, 7)), r"\(500, 8\) and the feature values \(500, 7\)"),
     (None, r"pick one class: values\[:, :, k\]"),

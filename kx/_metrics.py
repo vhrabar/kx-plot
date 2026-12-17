@@ -7,8 +7,10 @@ import numpy as np
 import pandas as pd
 from numpy.typing import ArrayLike
 
+from ._util import same_length, whole
 
-def binary(y: ArrayLike, pos: Any = None) -> np.ndarray:
+
+def binary(y: ArrayLike, pos: object = None) -> np.ndarray:
     """y as a 0/1 int array: pos is positive, the rest negative. Without pos, 1/True is positive, else the later of
     two labels in sorted order."""
     v = np.asarray(y).ravel()
@@ -39,8 +41,7 @@ def _pair(y: ArrayLike, s: ArrayLike) -> tuple[np.ndarray, np.ndarray]:
         raise ValueError(f"score has {sc.shape[1]} columns; a binary metric takes one score per row")
     sc = sc.ravel()
     t = binary(y)
-    if len(t) != len(sc):
-        raise ValueError(f"y_true has {len(t)} values but the score has {len(sc)}")
+    same_length(len(t), len(sc), "y_true", "the score")
     if not np.isfinite(sc).all():
         raise ValueError("score has NaN or inf values; drop those rows first")
     return t, sc
@@ -52,7 +53,8 @@ def _counts(y: ArrayLike, s: ArrayLike) -> tuple[np.ndarray, np.ndarray, np.ndar
     t, sc = _pair(y, s)
     order = np.argsort(-sc, kind="mergesort")
     t, sc = t[order], sc[order]
-    last = np.r_[np.flatnonzero(np.diff(sc)), len(sc) - 1]   # the last row of each run of tied scores
+    # the last row of each run of tied scores
+    last = np.r_[np.flatnonzero(np.diff(sc)), len(sc) - 1]
     tps = np.cumsum(t)[last]
     fps = (last + 1) - tps
     return tps, fps, sc[last], int(t.sum()), len(t) - int(t.sum())
@@ -78,16 +80,31 @@ def pr_curve(y: ArrayLike, s: ArrayLike) -> tuple[np.ndarray, np.ndarray, np.nda
     return np.r_[1, tps / (tps + fps)], np.r_[0, tps / pos], np.r_[np.inf, thr]
 
 
-def roc_auc(y_true: ArrayLike, score: ArrayLike, pos: Any = None) -> float:
-    """Area under the ROC curve, by trapezoids: 1 is a perfect ranking, 0.5 a random one. pos= names the positive
-    label; without it 1/True is positive, else the later of two labels in sorted order."""
+def roc_auc(y_true: ArrayLike, score: ArrayLike, pos: object = None) -> float:
+    """Area under the ROC curve, by trapezoids: 1 is a perfect ranking, 0.5 a random one.
+
+    :param y_true: the true labels, two classes
+    :param score: a score per row, higher for the positive class
+    :param pos: the positive label; without it 1/True is positive, else the later of two labels in sorted order
+    :returns: the area, 0 to 1
+    :raises ValueError: if y_true does not have two classes or has missing values, pos is not one of its labels, or
+        the score has another length, several columns, or NaN or inf values
+    """
     fpr, tpr, _ = roc_curve(binary(y_true, pos), score)
     return float(np.sum(np.diff(fpr) * (tpr[1:] + tpr[:-1]) / 2))
 
 
-def pr_ap(y_true: ArrayLike, score: ArrayLike, pos: Any = None) -> float:
+def pr_ap(y_true: ArrayLike, score: ArrayLike, pos: object = None) -> float:
     """Average precision: the step sum Σ (Rₙ - Rₙ₋₁) Pₙ over thresholds, as scikit-learn computes it.
-    Trapezoids would overstate it. pos= names the positive label, as in roc_auc."""
+    Trapezoids would overstate it.
+
+    :param y_true: the true labels, two classes
+    :param score: a score per row, higher for the positive class
+    :param pos: the positive label, as in roc_auc
+    :returns: the average precision, 0 to 1
+    :raises ValueError: if y_true has no positives, is not binary or has missing values, pos is not one of its
+        labels, or the score has another length, several columns, or NaN or inf values
+    """
     precision, recall, _ = pr_curve(binary(y_true, pos), score)
     return float(np.sum(np.diff(recall) * precision[1:]))
 
@@ -102,8 +119,7 @@ def confusion(y: ArrayLike, p: ArrayLike, labels: list[Any] | None = None) -> np
     """Counts with the true class down the rows and the predicted class along the columns.
     labels default to the union of both arrays in sorted order, so a class never predicted still gets a column."""
     t, q = np.asarray(y, dtype=object).ravel(), np.asarray(p, dtype=object).ravel()
-    if len(t) != len(q):
-        raise ValueError(f"y_true has {len(t)} values but y_pred has {len(q)}")
+    same_length(len(t), len(q), "y_true", "y_pred")
     if labels is None:
         labels = classes(t, q)
     index = {c: i for i, c in enumerate(labels)}
@@ -117,8 +133,7 @@ def confusion(y: ArrayLike, p: ArrayLike, labels: list[Any] | None = None) -> np
 def fit_errors(actual: ArrayLike, predicted: ArrayLike) -> tuple[float, float, float]:
     """R², RMSE and MAE of a regression's predictions. R² is 1 - SSres / SStot, so below 0 is worse than the mean."""
     a, p = np.asarray(actual, dtype=float).ravel(), np.asarray(predicted, dtype=float).ravel()
-    if len(a) != len(p):
-        raise ValueError(f"actual has {len(a)} values but predicted has {len(p)}")
+    same_length(len(a), len(p), "actual", "predicted")
     if not (np.isfinite(a).all() and np.isfinite(p).all()):
         raise ValueError("actual or predicted has NaN or inf values; drop those rows first")
     err = a - p
@@ -136,12 +151,12 @@ def brier(y: ArrayLike, s: ArrayLike) -> float:
 def calibration(y: ArrayLike, s: ArrayLike, bins: int = 10) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Mean score, observed positive rate and row count in each of bins equal-width bins over 0..1.
     Empty bins are left out."""
-    if isinstance(bins, bool) or not isinstance(bins, (int, np.integer)) or bins < 1:
-        raise ValueError(f"bins= is the number of equal-width bins over 0..1, a whole number from 1; got {bins!r}")
+    whole(bins, "bins", "the number of equal-width bins over 0..1")
     t, sc = _pair(y, s)
     if sc.min() < 0 or sc.max() > 1:
         raise ValueError("calibration needs scores between 0 and 1, such as predicted probabilities")
-    which = np.clip(np.floor(sc * bins).astype(int), 0, bins - 1)     # a score of exactly 1 goes in the last bin
+    # a score of exactly 1 goes in the last bin
+    which = np.clip(np.floor(sc * bins).astype(int), 0, bins - 1)
     n = np.bincount(which, minlength=bins)
     full = n > 0
     mean = np.bincount(which, weights=sc, minlength=bins)[full] / n[full]
@@ -157,7 +172,8 @@ def thresholds(y: ArrayLike, s: ArrayLike) -> tuple[np.ndarray, np.ndarray, np.n
         raise ValueError("precision and recall need positives in y_true; it has only negatives")
     precision, recall = tps / (tps + fps), tps / pos
     with np.errstate(invalid="ignore"):
-        f1 = np.nan_to_num(2 * precision * recall / (precision + recall))     # 0 where both are 0
+        # 0 where both are 0
+        f1 = np.nan_to_num(2 * precision * recall / (precision + recall))
     return thr, precision, recall, f1
 
 
@@ -179,5 +195,7 @@ def knee(x: ArrayLike, y: ArrayLike) -> int:
         raise ValueError("x or y has NaN or inf values; drop those points first")
     span = np.ptp(xs) or 1.0, np.ptp(ys) or 1.0
     u, v = (xs - xs[0]) / span[0], (ys - ys[0]) / span[1]
-    ex, ey = u[-1], v[-1]                       # the chord from the first point to the last
-    return int(np.argmax(np.abs(u * ey - v * ex)))   # distance to the chord, up to its constant length
+    # the chord from the first point to the last
+    ex, ey = u[-1], v[-1]
+    # distance to the chord, up to its constant length
+    return int(np.argmax(np.abs(u * ey - v * ex)))

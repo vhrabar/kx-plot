@@ -9,6 +9,7 @@ ROOT = os.path.dirname(DOCS)
 sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.join(DOCS, "_ext"))
 
+from sphinx.pycode import ModuleAnalyzer  # noqa: E402
 from sphinx.util.inspect import TypeAliasForwardRef  # noqa: E402
 
 import kx  # noqa: E402
@@ -45,7 +46,16 @@ autodoc_type_aliases = {
     "DataFrame": "~kx.typing.DataFrame",
     "Series": "~kx.typing.Series",
     "Column": "~kx.typing.Column",
+    "AxesArray": "~kx.typing.AxesArray",
+    "ColorType": "~matplotlib.typing.ColorType",
+    **{name: f"~kx.typing.{name}" for name in ("KindName", "ThemeName", "PaletteName", "CmapName", "DatasetName")},
 }
+
+# one signature per function: the overloads are for type checkers, and spell out every dataset name
+for _module in ("kx._data", "kx._cramers"):
+    _analyzer = ModuleAnalyzer.for_module(_module)
+    _analyzer.analyze()
+    _analyzer.overloads.clear()
 
 TypeAliasForwardRef.__repr__ = lambda self: self.name
 intersphinx_mapping = {

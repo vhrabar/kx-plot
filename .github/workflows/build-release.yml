@@ -78,7 +78,7 @@ jobs:
           import kx
 
           assert "site-packages" in kx.__file__, kx.__file__
-          assert {"dark", "light", "paper"} <= set(kx.styles()), kx.styles()
+          assert {"dark", "light", "paper"} <= set(kx.themes()), kx.themes()
           assert "okabe" in kx.palettes(), kx.palettes()
           kx.use("dark", palette="okabe")
           df = kx.load("waves")

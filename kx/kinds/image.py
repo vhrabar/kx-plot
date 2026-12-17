@@ -29,10 +29,11 @@ from .._image import (
 )
 from .._metrics import classes
 from .._spec import kind
-from .._util import split
+from .._util import cycle_colours, one_each, options, own_figure, split
 from .basic import _levels
 
-MAX_CLASSES = 20                                # imgrid rows: one per class
+# imgrid rows: one per class
+MAX_CLASSES = 20
 
 
 def _check_labelled(name: str) -> Any:
@@ -43,16 +44,16 @@ def _check_labelled(name: str) -> Any:
     return check
 
 
-@kind("imgrid", needs_y=False, panels=True, check=_check_labelled("imgrid"))
+@kind("imgrid",
+      keywords={"n": "how many random images: per class with labels (6), else in all (16)", "seed": None, "idx": None,
+                "cols": None}, needs_y=False, check=_check_labelled("imgrid"), panels=True)
 def imgrid(ax: Axes, x: Any, y: ArrayLike | None, z: None, flags: set[str], n: int | None = None, seed: int = 0,
            idx: list[int] | None = None, cols: int | None = None, **kw: Any) -> np.ndarray:
-    """Sample images: with labels (y), one row per class of n= random images (6), the class at the left;
-    without, a grid of n= random images (16). idx= shows those images instead, titled with their labels.
-    seed= picks the same images each time; only the images shown are read. Returns their panels.
-    kw: ax.imshow."""
+    """Sample images: with labels (y), one row per class, the class at the left; without, a grid. The images at idx= are
+    titled with their labels. Only the images shown are read. Returns their panels. kw: ax.imshow."""
     total = count(x)
-    if y is not None and np.size(y) != total:
-        raise ValueError(f"there are {total} images but {np.size(y)} labels")
+    if y is not None:
+        one_each(total, "images", np.size(y), "labels")
     names = np.asarray(y, dtype=object).ravel() if y is not None else None
     rng = np.random.default_rng(seed)
     if idx is not None or y is None:
@@ -80,7 +81,8 @@ def imgrid(ax: Axes, x: Any, y: ArrayLike | None, z: None, flags: set[str], n: i
             bare(a)
             show(a, img, **kw)
             shown.append(a)
-        for a in row[len(picks):]:              # a class with fewer images than n leaves its row short
+        # a class with fewer images than n leaves its row short
+        for a in row[len(picks):]:
             a.remove()
         row[0].set_ylabel(str(cls), rotation=0, ha="right", va="center")
     return np.array(shown)
@@ -91,19 +93,18 @@ def _classes(x: Any, y: ArrayLike | None) -> tuple[list[str], list[np.ndarray]]:
     total = count(x)
     if y is None:
         return ["all"], [np.arange(total)]
-    if np.size(y) != total:
-        raise ValueError(f"there are {total} images but {np.size(y)} labels")
+    one_each(total, "images", np.size(y), "labels")
     names, masks = _levels(y)
     return names, [np.flatnonzero(m) for m in masks]
 
 
-@kind("meanimg", flags=("std",), needs_y=False, panels=True, check=_check_labelled("meanimg"))
+@kind("meanimg",
+      flags={"std": "how much each pixel varies instead of the mean, the channels averaged, on one colour scale"},
+      keywords=("cols",), needs_y=False, check=_check_labelled("meanimg"), panels=True)
 def meanimg(ax: Axes, x: Any, y: ArrayLike | None, z: None, flags: set[str], cols: int | None = None,
             **kw: Any) -> np.ndarray:
-    """The mean image of each class (y), or of all images without labels, titled with the class and its count.
-    Sizes that differ are brought to the most common one (nearest neighbour). std = how much each pixel varies
-    instead, the channels averaged, on one colour scale for every class with one colorbar. Up to 8 a row (cols=).
-    kw: ax.imshow."""
+    """The mean image of each class (y), or of all images without labels, titled with the class and its count, up to 8 a
+    row. Sizes that differ are brought to the most common one (nearest neighbour). kw: ax.imshow."""
     names, groups = _classes(x, y)
     stats, _ = moments(x, groups)
     cols = min(len(names), cols or 8)
@@ -113,7 +114,7 @@ def meanimg(ax: Axes, x: Any, y: ArrayLike | None, z: None, flags: set[str], col
         maps = [np.sqrt(np.clip(sq - mean ** 2, 0, None)) for mean, sq, _ in stats]
         maps = [m.mean(axis=2) if m.ndim == 3 else m for m in maps]
         top = max(float(m.max()) for m in maps) or 1.0
-        shown = [a.imshow(m, **{"cmap": "magma", "vmin": 0, "vmax": top, "interpolation": "nearest", **kw})
+        shown = [a.imshow(m, **options({"cmap": "magma", "vmin": 0, "vmax": top, "interpolation": "nearest", **kw}))
                  for a, m in zip(axs, maps, strict=True)]
         axs[0].figure.colorbar(shown[0], ax=list(axs), label="std", shrink=0.8)
     else:
@@ -124,41 +125,38 @@ def meanimg(ax: Axes, x: Any, y: ArrayLike | None, z: None, flags: set[str], col
     return axs
 
 
-@kind("colorhist", flags=("hsv", "map"), needs_y=False, panels=True, check=_check_labelled("colorhist"))
+@kind("colorhist", flags=("hsv", "map"), keywords={"bins": "how many bins over 0..1"}, needs_y=False,
+      check=_check_labelled("colorhist"), panels=True)
 def colorhist(ax: Axes, x: Any, y: ArrayLike | None, z: None, flags: set[str], bins: int = 32,
               **kw: Any) -> np.ndarray:
-    """How the pixel values are spread in each class (y): one panel per channel (red, green, blue; grey images
-    one), one line per class, each the class's average share of pixels in bins= bins (32) over 0..1.
-    hsv = hue, saturation and value instead; map = a class x value heat map per channel, on one colour scale.
+    """How the pixel values are spread in each class (y): one panel per channel (red, green, blue; grey images one), one
+    line per class, each the class's average share of pixels in a bin.
     kw: the lines (ax.plot) or the heat maps (ax.imshow)."""
-    if bins < 2:
-        raise ValueError(f"bins= needs at least 2 bins, got {bins}")
+    _check_bins(bins)
     names, groups = _classes(x, y)
     hists, channels = histograms(x, groups, bins, "hsv" in flags)
-    fig = ax.figure
-    if len(fig.axes) == 1:                      # a figure of its own: each channel the size of a small plot
-        w, h = plt.rcParams["figure.figsize"]
-        fig.set_size_inches(len(channels) * w * 0.7 + 1, h * (0.4 + 0.08 * len(names) if "map" in flags else 0.8))
-        if fig.get_layout_engine() is None:
-            fig.set_layout_engine("constrained")
+    # each channel the size of a small plot
+    w, h = plt.rcParams["figure.figsize"]
+    own_figure(ax, len(channels) * w * 0.7 + 1, h * (0.4 + 0.08 * len(names) if "map" in flags else 0.8))
     axs = split(ax, 1, len(channels), wspace=0.08)
     centres = (np.arange(bins) + 0.5) / bins
     if "map" in flags:
         top = float(hists.max()) or 1.0
         for c, (a, channel) in enumerate(zip(axs, channels, strict=True)):
-            im = a.imshow(hists[:, c], **{"cmap": "magma", "vmin": 0, "vmax": top, "aspect": "auto",
-                                          "extent": (0, 1, len(names) - 0.5, -0.5), "interpolation": "nearest",
-                                          **kw})
+            a.imshow(hists[:, c], **options({"cmap": "magma", "vmin": 0, "vmax": top, "aspect": "auto",
+                                             "extent": (0, 1, len(names) - 0.5, -0.5), "interpolation": "nearest",
+                                             **kw}))
             a.set_yticks(range(len(names)), names if c == 0 else [])
             a.set_title(channel)
             a.set_xlabel("value")
-        fig.colorbar(im, ax=list(axs), label="share of pixels", shrink=0.8)
+        axs[0].figure.colorbar(axs[-1].images[0], ax=list(axs), label="share of pixels", shrink=0.8)
         return axs
-    colours = plt.rcParams["axes.prop_cycle"].by_key()["color"]
+    colours = cycle_colours()
     for c, (a, channel) in enumerate(zip(axs, channels, strict=True)):
-        for g, name in enumerate(names):          # past the palette's colours, the lines repeat them dashed
-            a.plot(centres, hists[g, c], **{"label": name, "color": colours[g % len(colours)],
-                                            "linestyle": ("-", "--", ":")[g // len(colours) % 3], **kw})
+        # past the palette's colours, the lines repeat them dashed
+        for g, name in enumerate(names):
+            a.plot(centres, hists[g, c], **options({"label": name, "color": colours[g % len(colours)],
+                                                    "linestyle": ("-", "--", ":")[g // len(colours) % 3], **kw}))
         a.set_title(channel)
         a.set_xlabel("value")
         a.set_xlim(0, 1)
@@ -166,13 +164,20 @@ def colorhist(ax: Axes, x: Any, y: ArrayLike | None, z: None, flags: set[str], b
             a.sharey(axs[0])
             a.tick_params(labelleft=False)
     axs[0].set_ylabel("share of pixels")
-    axs[0].set_ylim(0, float(hists.max()) * 1.05 or 1)   # the highest line of any channel, not just the first
+    # the highest line of any channel, not just the first
+    axs[0].set_ylim(0, float(hists.max()) * 1.05 or 1)
     if y is not None:
         axs[-1].legend(title=getattr(y, "name", None), loc="upper left", bbox_to_anchor=(1.02, 1))
     return axs
 
 
-CHANNEL_INK = {"red": "#d62728", "green": "#2ca02c", "blue": "#1f77b4"}   # imhist: each channel in its colour
+# imhist: each channel in its colour
+CHANNEL_INK = {"red": "#d62728", "green": "#2ca02c", "blue": "#1f77b4"}
+
+
+def _check_bins(bins: int) -> None:
+    if bins < 2:
+        raise ValueError(f"bins= needs at least 2 bins, got {bins}")
 
 
 def _picks(x: Any, n: int | None, seed: int, idx: list[int] | None, default: int) -> list[int]:
@@ -183,25 +188,21 @@ def _picks(x: Any, n: int | None, seed: int, idx: list[int] | None, default: int
     return sorted(int(i) for i in np.random.default_rng(seed).choice(total, min(n or default, total), replace=False))
 
 
-@kind("imhist", flags=("hsv",), needs_y=False, panels=True, check=_check_labelled("imhist"))
+@kind("imhist", flags=("hsv",), keywords={"n": None, "seed": None, "idx": None, "bins": "how many bins over 0..1"},
+      needs_y=False, check=_check_labelled("imhist"), panels=True)
 def imhist(ax: Axes, x: Any, y: ArrayLike | None, z: None, flags: set[str], n: int | None = None, seed: int = 0,
            idx: list[int] | None = None, bins: int = 64, **kw: Any) -> np.ndarray:
-    """Images beside their histograms, one row each: the image, then the share of its pixels in bins= bins (64)
-    per channel, each line in its channel's colour (grey: one line). hsv = hue, saturation and value instead.
-    Shows the images at idx=, or n= random ones (4, seed=); labels (y) title them. Returns the panels, image and
+    """Images beside their histograms, one row each: the image, then the share of its pixels in each bin per channel,
+    each line in its channel's colour (grey: one line). Labels (y) title them. Returns the panels, image and
     histogram for each row. kw: the histogram lines (ax.plot)."""
-    if bins < 2:
-        raise ValueError(f"bins= needs at least 2 bins, got {bins}")
+    _check_bins(bins)
     total = count(x)
-    if y is not None and np.size(y) != total:
-        raise ValueError(f"there are {total} images but {np.size(y)} labels")
+    if y is not None:
+        one_each(total, "images", np.size(y), "labels")
     picks = _picks(x, n, seed, idx, 4)
     names = np.asarray(y, dtype=object).ravel() if y is not None else None
-    fig = ax.figure
-    if len(fig.axes) == 1:                      # a figure of its own: a short row per image
-        fig.set_size_inches(7, 0.4 + 1.9 * len(picks))
-        if fig.get_layout_engine() is None:
-            fig.set_layout_engine("constrained")
+    # a short row per image
+    own_figure(ax, 7, 0.4 + 1.9 * len(picks))
     grid = split(ax, len(picks), 2, width_ratios=[1, 2.2], wspace=0.05, hspace=0.1).reshape(len(picks), 2)
     edges = np.linspace(0, 1, bins + 1)
     centres = (edges[:-1] + edges[1:]) / 2
@@ -221,7 +222,7 @@ def imhist(ax: Axes, x: Any, y: ArrayLike | None, z: None, flags: set[str], n: i
             channels = [(img[..., c], name, CHANNEL_INK[name]) for c, name in enumerate(RGB_NAMES)]
         for values, name, colour in channels:
             share = np.histogram(values, bins=edges)[0] / values.size
-            ln, = right.plot(centres, share, **{"label": name, **({"color": colour} if colour else {}), **kw})
+            ln, = right.plot(centres, share, **options({"label": name, **({"color": colour} if colour else {}), **kw}))
             right.fill_between(centres, share, color=ln.get_color(), alpha=0.15, linewidth=0)
         right.set_xlim(0, 1)
         right.set_ylim(bottom=0)
@@ -239,28 +240,25 @@ def iou(a: np.ndarray, b: np.ndarray) -> float:
     return float(np.logical_and(a, b).sum() / union) if union else 1.0
 
 
-@kind("segmask", panels=True)
+@kind("segmask", keywords=("n", "seed", "idx"), panels=True)
 def segmask(ax: Axes, x: Any, y: Any, z: Any | None, flags: set[str], n: int | None = None, seed: int = 0,
             idx: list[int] | None = None, **kw: Any) -> np.ndarray:
-    """Segmentation masks (y) with their images (x), one row each: the image, the mask, and the image with the
-    mask shaded and outlined. z = predicted masks, a second dashed outline, with the IoU in the row's title.
+    """Segmentation masks (y) with their images (x), one row each: the image, the mask, and the image with the mask
+    shaded and outlined. z = predicted masks, a second dashed outline, with the IoU in the row's title.
     Masks: bool, integers (non-zero is inside) or floats (above 0.5), resized to their image if they differ.
-    Shows the images at idx=, or n= random ones (4, seed=). kw: the outlines (ax.contour)."""
+    kw: the outlines (ax.contour)."""
     total = count(x)
     for what, v in (("masks", y), ("predicted masks", z)):
-        if v is not None and count(v) != total:
-            raise ValueError(f"there are {total} images but {count(v)} {what}")
+        if v is not None:
+            one_each(total, "images", count(v), what)
     picks = _picks(x, n, seed, idx, 4)
     truth = masks(y, picks)
     guess = masks(z, picks) if z is not None else [None] * len(picks)
     cols = 3
-    fig = ax.figure
-    if len(fig.axes) == 1:                      # a figure of its own: a short row per image
-        fig.set_size_inches(6.5, 0.5 + 2.1 * len(picks))
-        if fig.get_layout_engine() is None:
-            fig.set_layout_engine("constrained")
+    # a short row per image
+    own_figure(ax, 6.5, 0.5 + 2.1 * len(picks))
     grid = split(ax, len(picks), cols, wspace=0.04, hspace=0.12).reshape(len(picks), cols)
-    true_ink, guess_ink = plt.rcParams["axes.prop_cycle"].by_key()["color"][:2]
+    true_ink, guess_ink = cycle_colours()[:2]
     for row, img, i, t, g in zip(grid, take(x, picks), picks, truth, guess, strict=True):
         size = img.shape[:2]
         t = resize(t, size) if t.shape != size else t
@@ -274,11 +272,11 @@ def segmask(ax: Axes, x: Any, y: Any, z: Any | None, flags: set[str], n: int | N
         row[2].imshow(np.ma.masked_where(~t, t), cmap=mpl.colors.ListedColormap([true_ink]), alpha=0.3,
                       interpolation="nearest")
         if t.any():
-            row[2].contour(t, levels=[0.5], **{"colors": [true_ink], "linewidths": 1.5, **kw})
+            row[2].contour(t, levels=[0.5], **options({"colors": [true_ink], "linewidths": 1.5, **kw}))
         if g is not None:
             if g.any():
-                row[2].contour(g, levels=[0.5], **{"colors": [guess_ink], "linewidths": 1.5,
-                                                    "linestyles": "--", **kw})
+                row[2].contour(g, levels=[0.5], **options({"colors": [guess_ink], "linewidths": 1.5,
+                                                            "linestyles": "--", **kw}))
             row[2].set_title(f"IoU {iou(t, g):.2f}", fontsize="small")
     grid[0, 0].set_title("image", fontsize="small")
     grid[0, 1].set_title("mask", fontsize="small")
@@ -291,45 +289,42 @@ def segmask(ax: Axes, x: Any, y: Any, z: Any | None, flags: set[str], n: int | N
     return grid.ravel()
 
 
-@kind("saliency", panels=True)
+@kind("saliency", keywords=("n", "seed", "idx", "alpha"), panels=True)
 def saliency(ax: Axes, x: Any, y: Any, z: ArrayLike | None, flags: set[str], n: int | None = None, seed: int = 0,
              idx: list[int] | None = None, alpha: float = 0.5, **kw: Any) -> np.ndarray:
-    """Saliency maps (y: Grad-CAM or any per-pixel score, computed elsewhere) over their images (x), one row each:
-    the image, then the image with the map on top (alpha=, 0.5), each map scaled to 0..1 and smoothed up to its
-    image's size (bilinear), with one colorbar. z = a caption per image (say the predicted class).
-    Shows the images at idx=, or n= random ones (4, seed=). kw: the maps (ax.imshow), e.g. cmap='jet'."""
+    """Saliency maps (y: Grad-CAM or any per-pixel score, computed elsewhere) over their images (x), one row each: the
+    image, then the image with the map on top, each map scaled to 0..1 and smoothed up to its image's size
+    (bilinear), with one colorbar. z = a caption per image (say the predicted class).
+    kw: the maps (ax.imshow), e.g. cmap='jet'."""
     total = count(x)
-    if count(y) != total:
-        raise ValueError(f"there are {total} images but {count(y)} maps")
-    if z is not None and np.size(z) != total:
-        raise ValueError(f"there are {total} images but {np.size(z)} captions")
+    one_each(total, "images", count(y), "maps")
+    if z is not None:
+        one_each(total, "images", np.size(z), "captions")
     if not 0 <= alpha <= 1:
         raise ValueError(f"alpha= is between 0 and 1, got {alpha}")
     picks = _picks(x, n, seed, idx, 4)
     captions = np.asarray(z, dtype=object).ravel() if z is not None else None
-    fig = ax.figure
-    if len(fig.axes) == 1:                      # a figure of its own: a short row per image
-        fig.set_size_inches(5.2, 0.5 + 2.1 * len(picks))
-        if fig.get_layout_engine() is None:
-            fig.set_layout_engine("constrained")
+    # a short row per image
+    own_figure(ax, 5.2, 0.5 + 2.1 * len(picks))
     grid = split(ax, len(picks), 2, wspace=0.04, hspace=0.12).reshape(len(picks), 2)
-    shown = None
     for row, img, heat, i in zip(grid, take(x, picks), heatmaps(y, picks), picks, strict=True):
         for a in row:
             bare(a)
         show(row[0], img)
         show(row[1], img)
         heat = bilinear(heat, img.shape[:2]) if heat.shape != img.shape[:2] else heat
-        shown = row[1].imshow(heat, **{"cmap": "inferno", "vmin": 0, "vmax": 1, "alpha": alpha,
-                                       "interpolation": "nearest", **kw})
+        row[1].imshow(heat, **options({"cmap": "inferno", "vmin": 0, "vmax": 1, "alpha": alpha,
+                                       "interpolation": "nearest", **kw}))
         row[0].set_ylabel(f"#{i}", rotation=0, ha="right", va="center")
         if captions is not None:
             row[1].set_title(str(captions[i]), fontsize="small")
     grid[0, 0].set_title("image", fontsize="small")
     if captions is None:
         grid[0, 1].set_title("saliency", fontsize="small")
-    scale = mpl.cm.ScalarMappable(norm=shown.norm, cmap=shown.get_cmap())   # full colour, not the overlay's alpha
-    fig.colorbar(scale, ax=list(grid[:, 1]), label="saliency", shrink=0.8)
+    # full colour, not the overlay's alpha
+    shown = grid[-1, 1].images[-1]
+    scale = mpl.cm.ScalarMappable(norm=shown.norm, cmap=shown.get_cmap())
+    grid[0, 1].figure.colorbar(scale, ax=list(grid[:, 1]), label="saliency", shrink=0.8)
     return grid.ravel()
 
 
@@ -351,13 +346,12 @@ def _predicted(y: ArrayLike, z: Any) -> tuple[np.ndarray, np.ndarray | None]:
     return np.asarray(names, dtype=object)[scores.argmax(axis=1)], scores.max(axis=1)
 
 
-@kind("miscls", panels=True)
+@kind("miscls", keywords={"n": "how many mistakes to show", "seed": None, "cols": None}, panels=True)
 def miscls(ax: Axes, x: Any, y: ArrayLike, z: Any, flags: set[str], n: int = 16, seed: int = 0,
            cols: int | None = None, **kw: Any) -> np.ndarray:
     """The images a model got wrong: kx.plot(images, y_true, y_pred, 'miscls'), each captioned 'true → predicted'.
-    z: predicted labels (n= random mistakes, 16, seed=), or a 2-D score with a column per class: the most
-    confident mistakes first, with the confidence in the caption. No mistakes: a note says so.
-    kw: ax.imshow."""
+    z: predicted labels, for random mistakes, or a 2-D score with a column per class: the most confident mistakes first,
+    with the confidence in the caption. No mistakes: a note says so. kw: ax.imshow."""
     if z is None:
         raise ValueError("kind 'miscls' needs the predictions as z: kx.plot(images, y_true, y_pred, 'miscls')")
     total = count(x)
@@ -370,7 +364,8 @@ def miscls(ax: Axes, x: Any, y: ArrayLike, z: Any, flags: set[str], n: int = 16,
         ax.text(0.5, 0.5, "no misclassified images", ha="center", va="center", transform=ax.transAxes)
         ax.set_axis_off()
         return np.array([ax])
-    if confidence is not None:                  # the most confident mistakes first: what the model is surest of
+    # the most confident mistakes first: what the model is surest of
+    if confidence is not None:
         picks = list(wrong[np.argsort(-confidence[wrong], kind="stable")][:n])
     else:
         picks = sorted(np.random.default_rng(seed).choice(wrong, min(n, len(wrong)), replace=False))
@@ -383,6 +378,8 @@ def miscls(ax: Axes, x: Any, y: ArrayLike, z: Any, flags: set[str], n: int = 16,
         show(a, img, **kw)
         sure = f" ({confidence[i]:.2f})" if confidence is not None else ""
         a.set_title(f"{truth[i]} → {pred[i]}{sure}", fontsize="small")
-    if alone:                                   # how many there are in all, under a figure of its own
-        axs[0].figure.supxlabel(f"{len(wrong)} of {total} wrong", fontsize="small")   # the layout leaves it room
+    # how many there are in all, under a figure of its own
+    if alone:
+        # the layout leaves it room
+        axs[0].figure.supxlabel(f"{len(wrong)} of {total} wrong", fontsize="small")
     return axs
