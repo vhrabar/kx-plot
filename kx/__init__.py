@@ -11,17 +11,17 @@ Token grammar for kx.plot(spec):   kind-theme-flag-flag-...
           | acf | season | calendar
   theme : any file name in styles/
   flags : grid | leg | legout | tight | rot | wrap | logx | logy | logxy | symlogy | zero | eq | pct | si | facet
-          and per kind: stack norm cum (bars, area, hist), date mk endlab (lines), sort ann (bars, count, lollipop),
-          ci (line, step, bar, barh),
-          stack norm (count),
-          mean median ann (distributions), sig (box, violin, errbar), ann std (errbar),
+          and per kind: date mk endlab (line, step, area, band), date (scatter), ci (line, step, bar, barh),
+          stack (area, bar, barh, count, hist), norm (area, count, hist), cum (hist),
+          sort ann (bar, barh, lollipop, count, pie, donut, waffle, target),
+          mean (hist, kde, ridge, ecdf, box, violin, strip), median (hist, kde, ridge, ecdf),
+          ann (hist, kde, ecdf, box, violin, strip, errbar), sig (box, violin, errbar), std (errbar),
           nocb sym logc (scatter, heat, hexbin, cluster, joint), corr ann (heat, cluster),
           norm ann nocb logc (crosstab), ann all (missing), sort (nullmap), diag (scatter, hexbin, joint),
           fit (scatter, joint), norm ann nocb (cm), norm (proba), best (thresh, loss, elbow),
-          nocb sym logc (resid), ann sort (pie, donut, waffle, target), ann (mosaic, treemap, sunburst), raw (radar),
-          mean (parallel), std (meanimg), hsv map (colorhist), hsv (imhist), ann nocb sym logc (embed), partial (acf),
-          week sum mk endlab (season), sum nocb sym logc (calendar), sort ann paired (folds),
-          nocb (shap).
+          nocb sym logc (resid), ann (mosaic, treemap, sunburst), raw (radar), mean (parallel), std (meanimg),
+          hsv map (colorhist), hsv (imhist), ann nocb sym logc (embed), partial (acf),
+          week sum mk endlab (season), sum nocb sym logc (calendar), sort ann paired (folds), nocb (shap).
           kx.grammar(kind) lists them.
 by=    : group labels for x, one series per group (kde, ridge, ecdf, box, violin, strip, errbar, qq, count);
          for radar, parallel and pair a column of the table: kx.plot(df, 'radar', by='class')
