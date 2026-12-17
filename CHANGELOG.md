@@ -10,7 +10,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 - `kx.SpecError`, the `ValueError` a bad spec raises: its `problems` list every wrong token, where it is in the spec and what to use instead.
 - `kx.grammar(kind)` says what each flag and keyword does, with the keyword's default, and the docs list both in a table per kind.
-- kx is typed (`py.typed`): mypy, pyright and Pyrefly check calls to it, and editors complete the names of kinds, themes, palettes, colormaps and datasets. `kx.typing` has them as `KindName`, `ThemeName`, `PaletteName`, `CmapName` and `DatasetName`, and `AxesArray` for the plots with several panels.
+- kx is typed (`py.typed`): type checkers check calls to it, and editors complete the names of kinds, themes, palettes, colormaps and datasets. `kx.typing` has them as `KindName`, `ThemeName`, `PaletteName`, `CmapName` and `DatasetName`, and `AxesArray` for the plots with several panels.
 
 ### Changed
 

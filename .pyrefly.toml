@@ -1,7 +1,7 @@
 # Type checking with Pyrefly: `uv run pyrefly check` reads this file, and so do the editor plugins.
 # Every kind of error: https://pyrefly.org/en/docs/error-kinds/
 
-project-includes = ["kx/**/*.py"]
+project-includes = ["kx/**/*.py", "tests/typing/**/*.py"]
 
 python-version = "3.11"
 python-platform = "all"
