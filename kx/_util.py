@@ -1,5 +1,6 @@
 """Small helpers shared by the kinds."""
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
+from functools import partial
 from typing import Any
 
 import matplotlib as mpl
@@ -149,18 +150,60 @@ ENDLAB_GAP = 1.2
 ENDLAB_PAD = 6
 
 
-class _Spread(mpl.artist.Artist):
-    """endlab: draws nothing; drawn just before the labels (lowest zorder), it spaces them for the final limits,
-    scales and size, which are only known at draw time."""
+class _BeforeDraw(mpl.artist.Artist):
+    """Draws nothing; drawn before the rest of its axes (lowest zorder), it calls place(), which arranges labels for
+    the final limits, scales and size, only known at draw time."""
 
-    def __init__(self, labels: list[mpl.text.Annotation]) -> None:
+    def __init__(self, place: Callable[[], None]) -> None:
         super().__init__()
-        self.labels = labels
+        self.place = place
         self.set_in_layout(False)
         self.set_zorder(-np.inf)
 
     def draw(self, renderer: Any) -> None:
-        spread(self.labels)
+        self.place()
+
+
+def _reach(text: mpl.text.Text) -> tuple[float, float]:
+    """The stretch of the x axis, in pixels, that a tick label needs for itself, with a little air."""
+    box = text.get_window_extent()
+    size = float(text.get_fontsize()) * text.figure.dpi / 72
+    turn = abs(np.sin(np.radians(text.get_rotation())))
+    if turn > 0.1:
+        # turned labels run side by side: what counts is the distance between their lines
+        middle = (box.x0 + box.x1) / 2
+        return middle - 0.6 * size / turn, middle + 0.6 * size / turn
+    return box.x0 - 0.2 * size, box.x1 + 0.2 * size
+
+
+def _thin(ax: Axes, tiers: list[list[int]], hidden: list[mpl.text.Text]) -> None:
+    if not ax.xaxis.get_tick_params().get("labelbottom", True):
+        # turned off since, for a shared axis
+        hidden.clear()
+        return
+    for text in hidden:
+        text.set_visible(True)
+    hidden.clear()
+    # puts every tick in its place; it leaves out the labels that are not visible
+    labels = ax.get_xticklabels()
+    if len(labels) != sum(map(len, tiers)):
+        # other ticks than the kind set
+        return
+    taken: list[tuple[float, float]] = []
+    for tier in tiers:
+        spans = [_reach(labels[i]) for i in tier]
+        if any(a < right and left < b for k, (a, b) in enumerate(spans) for left, right in [*taken, *spans[:k]]):
+            hidden += [labels[i] for i in tier]
+        else:
+            taken += spans
+    for text in hidden:
+        text.set_visible(False)
+
+
+def thin_labels(ax: Axes, tiers: list[list[int]]) -> None:
+    """Hide x tick labels that would overlap, at each draw. tiers: the positions of all the labels, the most
+    important first; a tier shows when all of it fits beside the tiers already shown."""
+    ax.add_artist(_BeforeDraw(partial(_thin, ax, tiers, [])))
 
 
 def spread(labels: list[mpl.text.Annotation]) -> None:
@@ -210,7 +253,7 @@ def endlabels(ax: Axes) -> list[mpl.text.Annotation]:
                                   va="center", color=ln.get_color(), annotation_clip=False))
     if (legend := ax.get_legend()) is not None:
         legend.remove()
-    # once now, so that a layout measured before the first draw sees them spaced; _Spread repeats it at each draw
+    # once now, so that a layout measured before the first draw sees them spaced; _BeforeDraw repeats it at each draw
     spread(labels)
-    ax.add_artist(_Spread(labels))
+    ax.add_artist(_BeforeDraw(partial(spread, labels)))
     return labels

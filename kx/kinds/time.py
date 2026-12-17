@@ -8,6 +8,7 @@ import narwhals.stable.v2 as nw
 import numpy as np
 import pandas as pd
 from matplotlib.axes import Axes
+from matplotlib.layout_engine import ConstrainedLayoutEngine
 from matplotlib.ticker import MaxNLocator
 from numpy.typing import ArrayLike
 
@@ -179,6 +180,8 @@ def season(ax: Axes, x: ArrayLike, y: ArrayLike, z: None, flags: set[str], **kw:
 
 # calendar: inches a day, in a figure of its own
 CELL = 0.2
+# and for the names of the months over a year
+MONTH_ROW = 0.4
 
 
 def _days(t: nw.Series[Any]) -> np.ndarray:
@@ -222,6 +225,27 @@ def _month_borders(ax: Axes, first: np.datetime64, start: int) -> list[float]:
     return [(a + b) / 2 for a, b in zip(cols[:12], lasts, strict=True)]
 
 
+def _heights(ax: Axes, weeks: int, years: int, bar: bool) -> list[float] | None:
+    """The heights of the years, and of what a tall cell of a bigger figure has left under them, so that they sit
+    together at its top. None in a figure of its own, which is sized to them, and in a low cell."""
+    fig = ax.figure
+    if len(fig.axes) == 1:
+        return None
+    engine = fig.get_layout_engine()
+    if engine is not None:
+        engine.execute(fig.figure)
+    box = ax.get_window_extent()
+    width, height = box.width / fig.dpi, box.height / fig.dpi
+    # days are square, and a colorbar takes about a tenth of the width
+    year = 7 * width * (0.9 if bar else 1) / weeks
+    spare = height - years * (year + MONTH_ROW)
+    if spare <= 0:
+        return None
+    # a constrained layout makes the room for the names of the months itself
+    row = year if isinstance(engine, ConstrainedLayoutEngine) else year + MONTH_ROW
+    return [row] * years + [spare]
+
+
 @kind("calendar", flags=("sum", *COLOUR), check=_one_series, panels=True)
 def calendar(ax: Axes, x: ArrayLike, y: ArrayLike, z: None, flags: set[str], **kw: Any) -> np.ndarray:
     """A heat map of days, one panel per year: a column per week, Mon to Sun down it, each day coloured by its value.
@@ -238,9 +262,17 @@ def calendar(ax: Axes, x: ArrayLike, y: ArrayLike, z: None, flags: set[str], **k
     years = np.unique(days.astype("datetime64[Y]").astype(int) + 1970)
     grids = [_year_grid(int(year)) for year in years]
     weeks = max((n - 1 + start) // 7 + 1 for _, start, n in grids)
+    heights = _heights(ax, weeks, len(years), "nocb" not in flags)
     # sized to the days
     own_figure(ax, weeks * CELL + 2.2, len(years) * (7 * CELL + 0.6) + 0.3)
-    axs = split(ax, len(years), 1, hspace=0.15)
+    if heights:
+        axs = split(ax, len(heights), 1, hspace=0, height_ratios=heights)
+        axs[-1].remove()
+        axs = axs[:-1]
+        for a in axs:
+            a.set_anchor("S")
+    else:
+        axs = split(ax, len(years), 1, hspace=0.15)
     blank = mpl.colors.ListedColormap([mpl.rcParams["grid.color"]])
     for a, year, (first, start, n) in zip(axs, years, grids, strict=True):
         image, background = np.full((7, weeks), np.nan), np.full((7, weeks), np.nan)

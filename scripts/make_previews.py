@@ -100,7 +100,7 @@ def render_ml(theme: str, out_dir: str) -> str:
     kx.plot(imp, "feature", "importance", "std", "imp", title="imp", ax=next(a))
     kx.plot(history, "loss-best", title="loss", ax=next(a))
     kx.plot(cv, "folds-paired", metric="AUC", title="folds", ax=next(a))
-    kx.plot(shap["values"], pd.DataFrame(shap["data"], columns=shap["features"]), "shap", title="shap", ax=next(a))
+    kx.plot(shap["values"], shap["data"], "shap", features=shap["features"], title="shap", ax=next(a))
     kx.plot(passengers, "age", "survived", "target-ann", title="target", ax=next(a))
     kx.plot(curves["size"], curves.filter(like="train_"), curves.filter(like="val_"), "lcurve", title="lcurve",
             ax=next(a))

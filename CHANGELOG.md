@@ -11,6 +11,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - `kx.SpecError`, the `ValueError` a bad spec raises: its `problems` list every wrong token, where it is in the spec and what to use instead.
 - `kx.grammar(kind)` says what each flag and keyword does, with the keyword's default, and the docs list both in a table per kind.
 - kx is typed (`py.typed`): type checkers check calls to it, and editors complete the names of kinds, themes, palettes, colormaps and datasets. `kx.typing` has them as `KindName`, `ThemeName`, `PaletteName`, `CmapName` and `DatasetName`, and `AxesArray` for the plots with several panels.
+- `shap` takes `features=`, the names of the columns when the data is a plain array: `kx.plot(values, data, 'shap', features=names)`.
 
 ### Changed
 
@@ -28,6 +29,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - Every kind handles empty, all-missing, single-row and constant input: it draws, or raises an error that names the input (`fare has no rows to plot`) instead of one from numpy or matplotlib.
 - `lcurve` and `vcurve` leave a gap where every fold failed, and `proba` draws when `y_true` is all 0, without warnings or errors.
 - `heat`, `bar`, `barh` and `lollipop` with over 1,000 rows label about 50 of them, where a label each took minutes.
+- Crowded x labels no longer overlap: `target` shows every other bin edge, and `mosaic` drops the label of a thin column (the flag `rot` makes room for more).
+- `calendar` in a tall cell of a bigger figure keeps its years together at the top.
+- In the theme `clear`, `mosaic`, `treemap` and `sunburst` shade their levels lighter instead of near-black, with lines between the tiles.
+- The theme `thesis` draws accented letters, such as the é of `kx.cramers`' label, which Computer Modern lacks.
 
 ## [0.10.0] - 2026-12-11
 

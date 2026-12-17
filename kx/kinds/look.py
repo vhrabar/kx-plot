@@ -13,7 +13,7 @@ from .. import _stats
 from .._frame import column
 from .._metrics import binary
 from .._spec import kind
-from .._util import COLOUR, categories, label, options, same_length, split, whole
+from .._util import COLOUR, categories, label, options, same_length, split, thin_labels, whole
 from .basic import _check_scatter, _levels, scatter
 from .dist import _finite
 
@@ -58,6 +58,21 @@ def _outcome(y: ArrayLike, pos: Any = None) -> tuple[np.ndarray, np.ndarray, Any
     if not s.dtype.is_numeric():
         raise ValueError(f"target needs y with two labels or numbers, and y has {len(labels)} labels")
     return s.cast(nw.Float64).to_numpy(), has, None
+
+
+def _edge_tiers(edges: int, ticks: int) -> list[list[int]]:
+    """The order in which the labels of the bin edges give way when they are crowded: every other one first, then
+    every other one of the rest. The 'NaN' after them stays, and the last edge, next to it, stands for itself."""
+    tiers = [[i] for i in range(edges, ticks)]
+    rest = list(range(edges))
+    odd: list[list[int]] = []
+    while len(rest) > 1:
+        odd.append(rest[1::2])
+        rest = rest[::2]
+    for tier in (rest, *reversed(odd)):
+        last = [i for i in tier if i == edges - 1]
+        tiers += [t for t in ([i for i in tier if i != edges - 1], last) if t]
+    return tiers
 
 
 def _check_target(y: ArrayLike, z: ArrayLike | None, flags: set[str]) -> None:
@@ -124,6 +139,7 @@ def target(ax: Axes, x: ArrayLike, y: ArrayLike, z: None, flags: set[str], bins:
     else:
         ticks = [*(np.arange(len(edges)) - 0.5), *pos[len(edges) - 1:]]
         ax.set_xticks(ticks, [f"{e:.3g}" for e in edges] + ["NaN"] * (len(pos) - len(edges) + 1))
+        thin_labels(ax, _edge_tiers(len(edges), len(ticks)))
     ax.set_xlabel(label(x, "x"))
     what = label(y, "y")
     if positive is None:

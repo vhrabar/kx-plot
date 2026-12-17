@@ -12,6 +12,7 @@ from matplotlib.axes import Axes
 from matplotlib.collections import LineCollection
 from matplotlib.image import AxesImage
 from matplotlib.projections.polar import PolarAxes
+from matplotlib.typing import ColorType
 from numpy.typing import ArrayLike
 
 from .. import _stats
@@ -32,6 +33,7 @@ from .._util import (
     own_figure,
     same_length,
     split,
+    thin_labels,
 )
 from .basic import _bars, _levels
 from .dist import bandwidth, density
@@ -415,9 +417,18 @@ def _check_mosaic(y: ArrayLike, z: ArrayLike | None, flags: set[str]) -> None:
         same_length(np.size(y), np.size(z), "y", "z")
 
 
+def _backdrop() -> ColorType:
+    """The colour behind the axes. Where that is transparent (the theme clear), the opposite of the text: white for
+    dark or mid-grey text, black for light."""
+    for part in ("axes.facecolor", "figure.facecolor"):
+        if mpl.colors.to_rgba(plt.rcParams[part])[3] > 0:
+            return plt.rcParams[part]
+    return "white" if np.mean(mpl.colors.to_rgb(plt.rcParams["text.color"])) < 0.5 else "black"
+
+
 def _shade(color: str, step: int, steps: int) -> tuple[float, float, float]:
     """color mixed towards the background: step 0 is the colour itself, later steps lighter (darker on dark)."""
-    back = np.array(mpl.colors.to_rgb(plt.rcParams["axes.facecolor"]))
+    back = np.array(mpl.colors.to_rgb(_backdrop()))
     t = 0.6 * step / max(steps - 1, 1)
     r, g, b = (1 - t) * np.array(mpl.colors.to_rgb(color)) + t * back
     return r, g, b
@@ -477,6 +488,8 @@ def mosaic(ax: Axes, x: ArrayLike, y: ArrayLike, z: ArrayLike | None, flags: set
     ax.set_xlim(0, 1)
     ax.set_ylim(0, 1)
     ax.set_xticks(centres, xs)
+    # the widest columns keep their labels
+    thin_labels(ax, [[int(i)] for i in np.argsort(-counts.sum(axis=(1, 2)), kind="stable")])
     ax.set_yticks([])
     ax.spines[:].set_visible(False)
     ax.tick_params(axis="x", length=0)
@@ -565,7 +578,7 @@ def treemap(ax: Axes, x: ArrayLike, y: ArrayLike | None, z: ArrayLike | None, fl
     nodes = _hierarchy(x, y, z)
     depth = _depth(nodes)
     cycle = cycle_colours()
-    face = plt.rcParams["axes.facecolor"]
+    face = _backdrop()
 
     def draw(level: list[Node], box: tuple[float, float, float, float], d: int, base: str | None,
              path: tuple[str, ...]) -> None:
@@ -605,7 +618,7 @@ def sunburst(ax: PolarAxes, x: ArrayLike, y: ArrayLike | None, z: ArrayLike | No
     ring = (1 - hole) / depth
     total = sum(nd[1] for nd in nodes)
     cycle = cycle_colours()
-    face = plt.rcParams["axes.facecolor"]
+    face = _backdrop()
 
     def draw(level: list[Node], start: float, d: int, base: str | None) -> None:
         for i, (name, n, children) in enumerate(level):

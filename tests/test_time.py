@@ -1,4 +1,5 @@
 """Time-series kinds: acf, season and calendar."""
+import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 import pytest
@@ -285,6 +286,18 @@ def test_calendar_names_and_borders_the_months() -> None:
     assert len(ax.lines) == 11
     # 2025-02-01 is a Saturday in week 4: the border steps around it
     assert ax.lines[0].get_xydata().tolist() == [[4.5, -0.5], [4.5, 4.5], [3.5, 4.5], [3.5, 6.5]]
+
+
+@pytest.mark.parametrize("layout", ["constrained", None])
+def test_calendar_keeps_its_years_together_at_the_top_of_a_tall_cell(layout: str | None) -> None:
+    fig, (left, _) = plt.subplots(1, 2, figsize=(16, 9), layout=layout)
+    top = left.get_position().y1
+    first, second = kx.plot(DAILY, "date", "temp", "calendar", ax=left)
+    fig.canvas.draw()
+    a, b = first.get_position(), second.get_position()
+    assert a.y1 > top - 0.12
+    assert 0 < a.y0 - b.y1 < a.height
+    assert max(t.get_window_extent().y1 for t in second.get_xticklabels()) <= first.get_window_extent().y0 + 1
 
 
 # ---------- pandas and polars draw the same ----------

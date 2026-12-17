@@ -13,7 +13,7 @@ savefig.dpi:      300
 savefig.bbox:     tight
 savefig.pad_inches: 0.03
 savefig.format:   pdf
-font.family:      serif
+font.family:      serif, DejaVu Serif
 font.serif:       cmr10
 mathtext.fontset: cm
 axes.formatter.use_mathtext: True

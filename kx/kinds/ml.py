@@ -499,13 +499,16 @@ def _swarm(v: np.ndarray, bins: int = 100) -> np.ndarray:
     return off * 0.4 / top if top else off
 
 
-@kind("shap", flags=("nocb",), keywords={"top": TOP_FEATURES}, needs_y=False, check=_check_shap, value_axis="x")
-def shap(ax: Axes, x: Any, y: Any, z: None, flags: set[str], top: int = 20, **kw: Any) -> None:
+@kind("shap", flags=("nocb",),
+      keywords={"top": TOP_FEATURES, "features": None},
+      needs_y=False, check=_check_shap, value_axis="x")
+def shap(ax: Axes, x: Any, y: Any, z: None, flags: set[str], top: int = 20, features: ArrayLike | None = None,
+         **kw: Any) -> None:
     """SHAP summary (beeswarm): kx.plot(values, data, 'shap') with the SHAP values and the feature values, both
     (samples, features), or kx.plot(explanation, 'shap') for a shap.Explanation. A row per feature, the largest mean
     |SHAP| on top, a point per sample at its SHAP value, piled up and down where samples crowd. The colour is the
     feature value, from its 5th to its 95th percentile on the theme's colormap (text columns grey); without data the
-    points are one colour. Names come from data's columns, .feature_names, or f0, f1, ...
+    points are one colour. Names come from features=, data's columns, .feature_names, or f0, f1, ...
     kw: ax.scatter."""
     whole(top, "top", "how many features to keep")
     values, data, names = _explained(x, y)
@@ -517,6 +520,9 @@ def shap(ax: Axes, x: Any, y: Any, z: None, flags: set[str], top: int = 20, **kw
     if not np.isfinite(values).all():
         raise ValueError("the SHAP values have NaN or inf values; drop those rows first")
     matrix, columns = (None, None) if data is None else _feature_values(data, values.shape)
+    if features is not None:
+        columns = [str(n) for n in np.asarray(features).ravel()]
+        one_each(values.shape[1], "features", len(columns), "features=")
     names = columns or names or [f"f{j}" for j in range(values.shape[1])]
     order = np.argsort(-np.abs(values).mean(axis=0), kind="stable")[:top]
     cmap = plt.get_cmap(plt.rcParams["image.cmap"])

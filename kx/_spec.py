@@ -65,6 +65,7 @@ KEYWORDS = {
     "bins": "how many bins",
     "cols": "images per row",
     "columns": "the columns to show, in this order (at most 8)",
+    "features": "the names of the features, for data without column names",
     "fmt": "the format of the ann text, such as '{:.0%}'",
     "hole": "the hole's share of the radius",
     "idx": "the positions of the images to show, instead of n= random ones",

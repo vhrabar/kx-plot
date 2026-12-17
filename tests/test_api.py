@@ -120,6 +120,33 @@ def test_save_without_extension_uses_theme_format(kaggle: Path) -> None:
     assert kx.save("fig2", format="svg").endswith("fig2.svg")
 
 
+@pytest.mark.filterwarnings("error:Glyph")
+def test_thesis_draws_the_letters_computer_modern_lacks() -> None:
+    kx.use("thesis")
+    ax = kx.cramers(kx.load("passengers"))
+    assert ax.images[0].colorbar.ax.get_ylabel() == "Cramér's V"
+    ax.figure.canvas.draw()
+
+
+# every helper that draws takes a theme and flags in spec=
+HELPERS = {
+    "missing": lambda: kx.missing(kx.load("passengers"), spec="dark-grid"),
+    "cramers": lambda: kx.cramers(kx.load("passengers"), spec="dark-grid"),
+    "embed": lambda: kx.embed(FEATURES, spec="dark-eq"),
+    "evaluate": lambda: kx.evaluate([0, 1, 0, 1], [0.1, 0.9, 0.4, 0.6], spec="dark-grid")[0],
+    "overview": lambda: kx.overview(kx.load("passengers"), spec="dark-grid")[0],
+}
+
+
+@pytest.mark.parametrize("helper", HELPERS.values(), ids=HELPERS)
+def test_every_helper_takes_a_spec(helper: Callable) -> None:
+    ax = helper()
+    with kx.context("dark"):
+        assert ax.get_facecolor() == mpl.colors.to_rgba(mpl.rcParams["axes.facecolor"])
+    # embed has no ticks, so no grid lines either
+    assert not len(ax.get_xticks()) or any(line.get_visible() for line in ax.get_xgridlines())
+
+
 # ---------- kx.embed ----------
 EMBEDDING = kx.load("embedding")
 FEATURES = EMBEDDING[[f"f{k}" for k in range(10)]]

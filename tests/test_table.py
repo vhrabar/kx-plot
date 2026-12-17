@@ -476,6 +476,33 @@ def test_mosaic_keeps_an_unused_level_as_an_empty_column(backend: str) -> None:
     assert a.get_width() == pytest.approx(2 * b.get_width()) == pytest.approx(2 * c.get_width())
 
 
+def _shown(ax: Axes) -> list[str]:
+    """The x tick labels that are visible once the figure is drawn."""
+    ax.figure.canvas.draw()
+    return [t.get_text() for t in ax.get_xticklabels() if t.get_visible()]
+
+
+@pytest.mark.parametrize("backend", ["pandas", "polars"])
+def test_mosaic_drops_the_label_of_a_thin_column_that_would_overlap(backend: str) -> None:
+    df = PASSENGERS if backend == "pandas" else _to_polars(PASSENGERS)
+    ax = kx.plot(df, "port", "pclass", "mosaic")
+    ax.figure.set_size_inches(4, 3)
+    assert _shown(ax) == ["Cherbourg", "Southampton", "NaN"]
+    # decided at each draw: a wider figure has room for all
+    ax.figure.set_size_inches(14, 3)
+    assert _shown(ax) == ["Cherbourg", "Queenstown", "Southampton", "NaN"]
+    ax = kx.plot(df, "port", "pclass", "mosaic-rot")
+    ax.figure.set_size_inches(4, 3)
+    assert len(_shown(ax)) == 4
+
+
+def test_clear_shades_towards_white_with_lines_between_the_tiles() -> None:
+    kx.use("clear")
+    first, second = _tiles(kx.plot(PASSENGERS, "pclass", "sex", "survived", spec="mosaic"))[:2]
+    assert np.all(np.array(second.get_facecolor()[:3]) > first.get_facecolor()[:3])
+    assert _tiles(kx.plot(PASSENGERS, "pclass", "sex", "treemap"))[0].get_edgecolor() == (1, 1, 1, 1)
+
+
 def test_mosaic_alone_keeps_its_legend_and_in_a_grid_leaves_the_layout() -> None:
     ax = kx.plot(["a", "b"], ["u", "v"], "mosaic")
     assert ax.figure.get_layout_engine() is not None
@@ -615,6 +642,15 @@ def test_target_cuts_a_numeric_x_at_its_quantiles() -> None:
     assert rows[:-1].max() - rows[:-1].min() <= 3
     assert rows[-1] == PASSENGERS.age.isna().sum()
     assert rate[-1] == pytest.approx(PASSENGERS.survived[PASSENGERS.age.isna()].mean())
+
+
+def test_target_shows_every_other_edge_when_they_are_crowded() -> None:
+    ax = kx.plot(PASSENGERS, "age", "survived", "target")
+    ax.figure.set_size_inches(14, 4)
+    every = _shown(ax)
+    assert len(every) == 12
+    ax.figure.set_size_inches(5, 4)
+    assert _shown(ax) == [*every[:10:2], "NaN"]
 
 
 def test_target_takes_the_mean_of_a_numeric_y() -> None:
