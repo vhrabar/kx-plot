@@ -11,6 +11,7 @@ R = TypeVar("R")
 
 PACKAGE = os.path.dirname(os.path.abspath(__file__)) + os.sep
 _WARNED: set[str] = set()
+RENAMED: dict[Callable[..., object], dict[str, str]] = {}
 
 
 class KxDeprecationWarning(FutureWarning):
@@ -44,5 +45,6 @@ def renamed(**names: str) -> Callable[[Callable[P, R]], Callable[P, R]]:
                     warn(f"{old}=", f"{new}=")
                     kw[new] = kw.pop(old)
             return fn(*args, **kw)
+        RENAMED[call] = names
         return call
     return decorate
